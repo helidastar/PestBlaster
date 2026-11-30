@@ -1,7 +1,7 @@
 # Training the PestBlaster Pest Detector
 
 How to collect and label photos, build the dataset, train the model in Google Colab, and connect it to the app.
-Everything here is free: public datasets, our own photos, Google Colab, and the team laptop.
+Everything here is free: public datasets, our own photos, Google Colab or Kaggle, and the team laptop.
 
 **Related:** notebook → [`pestblaster_detector_colab.ipynb`](pestblaster_detector_colab.ipynb) · plan and targets → [documentation, Appendix C](../docs/DOCUMENTATION.md#appendix-c--pest-detection-model-plan)
 
@@ -87,15 +87,38 @@ The script:
 
 `training/raw/`, `training/dataset/`, `dataset.zip`, `training/runs/` and `training/models/` are git-ignored. Share photos through Google Drive, not the repository.
 
-## 3. Train in Colab
+## 3. Train in Colab or Kaggle
 
-1. Get the dataset to Colab, one of two ways (`DATA_SOURCE` in the notebook's step 1):
-   - **`'roboflow'` (default):** the notebook downloads our Roboflow copies of the public datasets (looper, armyworm/cutworm and aphid photos; CC BY 4.0, one MIT; listed in `ROBOFLOW_SOURCES`), runs `prepare_dataset.py` with `sources.example.yaml`, and saves `dataset.zip` and `manifest.json` to `MyDrive/pestblaster/` so the test photos stay the same in later runs. Add the Roboflow private API key once as a Colab secret named `ROBOFLOW_API_KEY` (key icon on the left, turn on Notebook access).
-   - **`'drive_zip'`:** upload your own `training/dataset.zip` to Google Drive at `MyDrive/pestblaster/dataset.zip`.
-2. Open [`pestblaster_detector_colab.ipynb`](pestblaster_detector_colab.ipynb) in Colab (File → Upload notebook, or open it from GitHub).
+The notebook [`pestblaster_detector_colab.ipynb`](pestblaster_detector_colab.ipynb) runs on both and finds out which one by itself. Use **Kaggle** when Colab says *"Cannot connect to GPU backend ... usage limits"*: Kaggle gives about 30 GPU hours a week and up to 12 hours per run.
+
+The dataset comes one of two ways (`DATA_SOURCE` in the notebook's step 1):
+- **`'roboflow'` (default):** the notebook downloads our Roboflow copies of the public datasets (looper, armyworm/cutworm and aphid photos; CC BY 4.0, one MIT; listed in `ROBOFLOW_SOURCES`), runs `prepare_dataset.py` with `sources.example.yaml`, and saves `dataset.zip` and `manifest.json` next to the runs, so the test photos stay the same in later runs. It needs the Roboflow private API key as a secret named `ROBOFLOW_API_KEY` (steps below). Never paste the key into a cell.
+- **`'saved_zip'`** (old name `'drive_zip'`): use a `dataset.zip` you built with `prepare_dataset.py --zip`. Colab: upload it to `MyDrive/pestblaster/dataset.zip`. Kaggle: upload it as a Kaggle dataset and add it with **Add Input**.
+
+### Colab
+1. Open the notebook in Colab (File → Open notebook → GitHub, or upload it).
+2. Add the secret once: key icon on the left → **Add new secret** → name `ROBOFLOW_API_KEY`, paste the key, turn on **Notebook access**.
 3. `Runtime → Change runtime type → T4 GPU`, then `Runtime → Run all`.
 
-It checks the dataset, trains YOLO11n (up to 150 epochs, stopping early when it stops improving), evaluates on the **locked test split**, suggests a confidence threshold, and saves everything to `MyDrive/pestblaster/runs/<date-time>/`:
+Results go to `MyDrive/pestblaster/runs/<date-time>/`.
+
+### Kaggle
+1. **Account (once):** sign up at kaggle.com, then **Settings → Phone verification**. Without it Kaggle gives no GPU and no Internet.
+2. **Notebook:** **Create → New Notebook → File → Import Notebook**, and give it the GitHub link of `training/pestblaster_detector_colab.ipynb` (or upload the file).
+3. **Session options** (right panel): **Accelerator → GPU T4 x2**, **Internet → on**. Do not pick P100: Kaggle's newer PyTorch no longer supports it. The notebook trains on one of the two T4s (see `USE_ALL_GPUS`).
+4. **Secret (once):** **Add-ons → Secrets → Add secret**, label `ROBOFLOW_API_KEY`, paste the key, then tick the box next to it so this notebook can use it.
+5. **To keep the same test photos as the Colab runs:** upload `MyDrive/pestblaster/manifest.json` as a Kaggle dataset (**Create → New Dataset**) and add it to the notebook with **Add Input**. Without it the notebook warns and makes a new split, so the scores are not comparable with earlier runs.
+6. **Run:** **Save Version → Save & Run All (Commit) → Save**. You can close the browser; it runs on Kaggle. Watch it under **View Active Events**.
+7. **Results:** open the finished version → **Output** tab → `pestblaster/runs/<date-time>/`.
+
+### When a run stops part-way (resume)
+YOLO saves `train/weights/last.pt` after every epoch. With `RESUME = 'auto'` (default) the notebook looks for the newest run whose `last.pt` is not finished, continues it from the next epoch, and reuses the `dataset.zip` saved with it so it trains on the same photos.
+- **Colab:** wait until a GPU is free again and `Run all`. The run is already in Drive.
+- **Kaggle, after its 12-hour limit:** the notebook stops itself after 11 hours (`TIME_LIMIT_HOURS`), right after an epoch is saved. Click **Edit**, **Add Input → Your Work → Notebooks →** this notebook (its last version's output), then **Save & Run All** again.
+- **A Colab run continued on Kaggle:** zip `MyDrive/pestblaster/runs/<date-time>/` together with `MyDrive/pestblaster/dataset.zip` and `manifest.json`, upload them as one Kaggle dataset, add it with **Add Input**, and **Save & Run All**. The notebook copies the run into `/kaggle/working` and points the checkpoint at the Kaggle folders.
+- To start a fresh run instead, set `RESUME = False`.
+
+It checks the dataset, trains YOLO11n (up to 150 epochs, stopping early when it stops improving), evaluates on the **locked test split**, suggests a confidence threshold, and saves everything to `runs/<date-time>/` (in Drive or in the Kaggle Output):
 
 | File | What it is |
 |---|---|
@@ -105,7 +128,7 @@ It checks the dataset, trains YOLO11n (up to 150 epochs, stopping early when it 
 | `metrics.json` | Test precision, recall and mAP per pest |
 | `test/confusion_matrix.png`, `train/results.png` | Charts for the thesis |
 
-A run of about 1,000 photos takes roughly 20–40 minutes on the free T4.
+A run of about 1,000 photos takes roughly 20–40 minutes on the free T4; the full public dataset takes several hours.
 
 To change the notebook, edit `training/build_notebook.py` and run `python training/build_notebook.py`, so changes are readable in pull requests.
 
@@ -177,9 +200,12 @@ Run the tests with `python -m pytest training/tests`.
 
 | Problem | Fix |
 |---|---|
-| `Class names/order ... do not match` in Colab | The zip was not built by `prepare_dataset.py`. Rebuild it. |
+| `Class names/order ... do not match` in Colab or Kaggle | The zip was not built by `prepare_dataset.py`. Rebuild it. |
 | `The test split is empty` | Too few plants/photos. Add photos, or check the `group` pattern isn't putting everything in one group. |
 | Recall for `looper` much lower than the others | Expected (they blend into the leaf). Add more looper photos, especially close-ups on lettuce. |
 | Many sprays on no-pest photos | Add more no-pest photos (holes, water drops) and raise the app's threshold. |
 | `serve.py`: model classes do not match | The model was trained on a different class list. Retrain from the prepared dataset. |
 | App shows an error with `DETECTOR=http` | Is `serve.py` running? Open http://localhost:8000/health. The simulator needs `--photos` with a real model. |
+| Kaggle: `No internet` or no GPU in the list | The account is not phone-verified, or Internet is off in Session options. |
+| Kaggle: `Add the Kaggle secret ROBOFLOW_API_KEY` | Add-ons → Secrets: add it **and** tick its box for this notebook. |
+| `cannot be continued (it is a finished run ...)` | That run already finished. Set `RESUME = False` to start a new one. |
