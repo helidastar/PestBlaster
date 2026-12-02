@@ -1,0 +1,35 @@
+{
+  "overall": {
+    "precision": 0.911,
+    "recall": 0.863,
+    "mAP50": 0.901,
+    "mAP50_95": 0.624
+  },
+  "per_class": {
+    "looper": {
+      "precision": 0.928,
+      "recall": 0.929,
+      "mAP50": 0.955,
+      "mAP50_95": 0.68
+    },
+    "armyworm_cutworm": {
+      "precision": 0.929,
+      "recall": 0.861,
+      "mAP50": 0.919,
+      "mAP50_95": 0.683
+    },
+    "aphid_colony": {
+      "precision": 0.875,
+      "recall": 0.799,
+      "mAP50": 0.828,
+      "mAP50_95": 0.509
+    }
+  },
+  "suggested_confidence_threshold": 0.45,
+  "speed_ms_per_image": {
+    "preprocess": 0.7,
+    "inference": 3.8,
+    "loss": 0.0,
+    "postprocess": 1.0
+  }
+}
