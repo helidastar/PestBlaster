@@ -6,7 +6,10 @@
 
 What it does:
   1. Reads every source folder listed in training/sources.yaml (YOLO format).
-  2. Renames source classes to ours (looper, armyworm_cutworm, aphid_colony), drops the rest.
+  2. Renames source classes to ours (looper, armyworm_cutworm, aphid_colony, other_insect),
+     drops the rest. other_insect = any insect that is not one of our 3 pests; it is never
+     sprayed. Photos that show only other insects are capped (--max-other-photos) so they
+     do not outnumber the pest photos.
   3. Removes unreadable and tiny photos, broken label lines, and duplicates
      (including resized copies: the largest copy is kept).
   4. Joins aphid boxes that touch or nearly touch into one aphid_colony box, because many
@@ -35,7 +38,7 @@ import yaml
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CLASSES, DATASET_DIR, IMAGE_EXTS, RAW_DIR, ROOT, SPLITS  # noqa: E402
+from common import CLASSES, DATASET_DIR, IMAGE_EXTS, OTHER_INSECT, RAW_DIR, ROOT, SPLITS  # noqa: E402
 
 MIN_SIDE = 64
 TARGET_BOXES = 300
@@ -201,6 +204,30 @@ def load_sources(config: dict, raw_dir: Path, report: Report) -> list[Item]:
             group = f"{name}/{m.group(1) if m and m.groups() else m.group(0)}" if m else f"{name}/{img.stem}"
             items.append(Item(source=name, path=img, boxes=boxes, group=group))
     return items
+
+
+OTHER = CLASSES.index(OTHER_INSECT)
+
+
+def cap_other_only(items: list[Item], limit: int, manifest: dict[str, str], seed: int,
+                   report: Report) -> list[Item]:
+    """Keep at most `limit` photos whose boxes are all other_insect.
+
+    Photos already in the manifest are kept first, so a photo that was in test stays there.
+    The rest are picked at random (same seed = same pick). limit < 0 means no cap.
+    """
+    if limit < 0:
+        return items
+    other_only = [it for it in items if it.boxes and all(b.cls == OTHER for b in it.boxes)]
+    if len(other_only) <= limit:
+        return items
+    known = [it for it in other_only if it.key in manifest]
+    fresh = sorted((it for it in other_only if it.key not in manifest), key=lambda it: it.key)
+    random.Random(seed).shuffle(fresh)
+    keep = {id(it) for it in (known + fresh)[:max(limit, len(known))]}
+    report.dropped["other-insect-only photo over --max-other-photos"] += len(other_only) - len(keep)
+    capped = {id(it) for it in other_only} - keep
+    return [it for it in items if id(it) not in capped]
 
 
 # ---------- aphid colonies ----------
@@ -474,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-size", type=int, default=1280, help="longest side of saved photos (default 1280)")
     ap.add_argument("--aphid-gap", type=float, default=1.0,
                     help="join aphid boxes closer than this many box-sizes into one colony box (default 1.0, 0 = off)")
+    ap.add_argument("--max-other-photos", type=int, default=1500,
+                    help="keep at most this many photos that show only other insects (default 1500, -1 = all)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--dry-run", action="store_true", help="report only, write nothing")
     ap.add_argument("--zip", action="store_true", help="also write dataset.zip next to the dataset folder")
@@ -493,6 +522,7 @@ def main(argv: list[str] | None = None) -> int:
 
     manifest_path = args.out / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    items = cap_other_only(items, args.max_other_photos, manifest, args.seed, report)
     splits = assign_splits(items, manifest, args.seed)
     table = summarize(items, splits)
     print_summary(table, report)

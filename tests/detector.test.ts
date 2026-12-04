@@ -40,6 +40,11 @@ describe("http detector", () => {
     expect(out.map((d) => d.pest)).toEqual(["looper"]);
   });
 
+  it("keeps other insects so the app can name them", () => {
+    const out = parseDetections([{ pest: "other_insect", confidence: 0.8, bbox: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }]);
+    expect(out.map((d) => d.pest)).toEqual(["other_insect"]);
+  });
+
   it("posts the image to the model server and reads its answer", async () => {
     let sentType = "";
     const fakeFetch = (async (_url: string, init: RequestInit) => {

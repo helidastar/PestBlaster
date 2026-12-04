@@ -65,6 +65,27 @@ describe("store", () => {
     expect(listAlerts(db).filter((a) => a.kind === "pest")).toHaveLength(1);
   });
 
+  it("logs another insect without an alert or a chart count, and never credits a spray to it", () => {
+    const device = getDevice(db, DEFAULT_DEVICE_ID)!;
+    const bee: Detection = { pest: "other_insect", confidence: 0.97, bbox: { x: 0.2, y: 0.2, w: 0.1, h: 0.1 } };
+    const onlyBee = decide({
+      detections: [bee], settings: device.settings, mode: device.mode, pose,
+      reservoirPct: 80, lastFireAt: null, now: new Date(),
+    });
+    saveCapture(db, { deviceId: DEFAULT_DEVICE_ID, image: "b.jpg", pose, detections: [bee], decision: onlyBee });
+    expect(listPestCaptures(db, { pest: "other_insect" })[0].holdReason).toBe("non_target");
+    expect(listAlerts(db).filter((a) => a.kind === "pest")).toHaveLength(0);
+    expect(dailyStats(db).at(-1)?.counts).not.toHaveProperty("other_insect");
+
+    const both = decide({
+      detections: [bee, larva], settings: device.settings, mode: device.mode, pose,
+      reservoirPct: 80, lastFireAt: null, now: new Date(),
+    });
+    const id = saveCapture(db, { deviceId: DEFAULT_DEVICE_ID, image: "c.jpg", pose, detections: [bee, larva], decision: both });
+    const fire = recordFire(db, { deviceId: DEFAULT_DEVICE_ID, source: "auto", durationMs: 400, pose, captureId: id });
+    expect(fire.pest).toBe("armyworm_cutworm");
+  });
+
   it("does not repeat a pest alert for the same pest within a few minutes", () => {
     const decision = { action: "fire" as const, target: larva, aim: pose, burstMs: 400 };
     saveCapture(db, { deviceId: DEFAULT_DEVICE_ID, image: null, pose, detections: [larva], decision });

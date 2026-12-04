@@ -26,7 +26,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CLASSES, DATASET_DIR, IMAGE_EXTS, RUNS_DIR  # noqa: E402
+from common import CLASSES, DATASET_DIR, IMAGE_EXTS, RUNS_DIR, TARGET_PESTS  # noqa: E402
+
+TARGET_IDS = {CLASSES.index(c) for c in TARGET_PESTS}  # classes that get sprayed
 
 THRESHOLDS = [round(0.2 + 0.05 * i, 2) for i in range(16)]  # 0.20 ... 0.95
 
@@ -124,11 +126,14 @@ def score(results: list[tuple[list[Box], list[Box]]], iou_min: float = 0.5) -> d
             fp = [x + y for x, y in zip(fp, b)]
             fn = [x + y for x, y in zip(fn, c)]
             errors += e
-            if not truth and any(p.conf >= thr for p in preds):
+            # A photo with no target pest (empty, or only other insects) that would still be sprayed.
+            no_target = not any(t.cls in TARGET_IDS for t in truth)
+            if no_target and any(p.conf >= thr and p.cls in TARGET_IDS for p in preds):
                 false_spray_photos += 1
         table[thr] = {
             "per_class": {c: prf(tp[i], fp[i], fn[i]) for i, c in enumerate(CLASSES)},
-            "overall": prf(sum(tp), sum(fp), sum(fn)),
+            # Overall = the three target pests only, so it stays comparable with older runs.
+            "overall": prf(*(sum(x[i] for i in TARGET_IDS) for x in (tp, fp, fn))),
             "false_spray_on_no_pest_photos": false_spray_photos,
             "center_error_mean": round(statistics.mean(errors), 4) if errors else None,
         }
@@ -200,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{c:20s} {m['precision']:>9.3f} {m['recall']:>7.3f} {m['f1']:>6.3f} {m['tp']:>6d} {m['fn']:>7d} {m['fp']:>6d}")
     o = row["overall"]
     print(f"{'all pests':20s} {o['precision']:>9.3f} {o['recall']:>7.3f} {o['f1']:>6.3f} {o['tp']:>6d} {o['fn']:>7d} {o['fp']:>6d}")
-    print(f"\nSprays on photos with no pest: {row['false_spray_on_no_pest_photos']}")
+    print(f"\nSprays on photos with no target pest (empty or other insects only): {row['false_spray_on_no_pest_photos']}")
     if row["center_error_mean"] is not None:
         print(f"Average aim error (box center): {row['center_error_mean'] * 100:.1f}% of the photo width")
     t = report["ms_per_photo"]

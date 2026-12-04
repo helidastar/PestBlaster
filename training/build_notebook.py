@@ -18,6 +18,7 @@ so the turret knows where to aim. The trained model is then served to the PestBl
 | 0 | `looper` |
 | 1 | `armyworm_cutworm` |
 | 2 | `aphid_colony` |
+| 3 | `other_insect` (any insect that is not one of the three pests; never sprayed) |
 
 The same notebook runs on **Google Colab** and on **Kaggle**; it finds out which one by itself.
 
@@ -78,8 +79,9 @@ USE_ALL_GPUS = False        # Kaggle 'GPU T4 x2': True trains on both GPUs, but 
 # so the next version can continue it. (Not used on Colab, where Drive keeps last.pt anyway.)
 TIME_LIMIT_HOURS = 11.0 if IN_KAGGLE else None
 
-# Must match PEST_TYPES in src/lib/pests.ts, in the same order.
-EXPECTED_CLASSES = ['looper', 'armyworm_cutworm', 'aphid_colony']
+# Must match training/common.py CLASSES: PEST_TYPES in src/lib/pests.ts, then NON_TARGET.
+EXPECTED_CLASSES = ['looper', 'armyworm_cutworm', 'aphid_colony', 'other_insect']
+TARGET_PESTS = EXPECTED_CLASSES[:3]   # the recall target is checked for these only
 
 # Acceptance targets from the documentation (Appendix C.3). Confirm them with the adviser.
 TARGET_MAP50 = 0.70
@@ -401,7 +403,7 @@ for i, c in enumerate(EXPECTED_CLASSES):
     else:
         per_class[c] = None  # no boxes of this pest in the test split
 
-# Confidence where the average F1 over the three pests is highest: a good starting value
+# Confidence where the average F1 over all classes is highest: a good starting value
 # for "Only spray when at least ...% sure" in the app.
 f1 = np.asarray(res.box.f1_curve)
 best_conf = None
@@ -418,7 +420,7 @@ metrics = {
 print(json.dumps(metrics, indent=2))
 
 ok_map = metrics['overall']['mAP50'] >= TARGET_MAP50
-ok_recall = all(v is None or v['recall'] >= TARGET_RECALL for v in per_class.values())
+ok_recall = all(per_class[c] is None or per_class[c]['recall'] >= TARGET_RECALL for c in TARGET_PESTS)
 print('mAP50  ', 'PASS' if ok_map else 'BELOW TARGET', f'(target {TARGET_MAP50})')
 print('recall ', 'PASS' if ok_recall else 'BELOW TARGET for at least one pest', f'(target {TARGET_RECALL})')"""),
 

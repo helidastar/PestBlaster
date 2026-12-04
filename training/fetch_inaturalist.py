@@ -61,6 +61,15 @@ TAXA: dict[str, dict] = {
                   "Macrosiphum euphorbiae"],
         "larva_only": False,
     },
+    # Insects and bugs seen on or around lettuce that are NOT our pests and must never be
+    # sprayed: ladybugs and hoverflies (they eat aphids), bees, ants, house flies,
+    # cockroaches, grasshoppers, crickets, spiders. Higher groups (family/order) on purpose,
+    # so any member counts.
+    "other_insect": {
+        "names": ["Coccinellidae", "Syrphidae", "Apis", "Formicidae", "Musca domestica",
+                  "Blattodea", "Acrididae", "Gryllidae", "Araneae"],
+        "larva_only": False,
+    },
 }
 assert list(TAXA) == CLASSES, "TAXA must use our class names, in the same order"
 

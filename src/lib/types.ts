@@ -1,4 +1,4 @@
-import type { PestType } from "./pests";
+import type { DetectedClass, PestType } from "./pests";
 
 /** Turret pose. pan: 0–360° base rotation, lift: mm of telescoping travel, swivel: ±170° camera/nozzle angle (0 = level, +90 = straight down, >90 = back under the leaf). */
 export interface Pose {
@@ -16,7 +16,7 @@ export interface BBox {
 }
 
 export interface Detection {
-  pest: PestType;
+  pest: DetectedClass;
   confidence: number;
   bbox: BBox;
 }
@@ -44,6 +44,7 @@ export interface DeviceState {
 
 export type HoldReason =
   | "no_pest"
+  | "non_target"
   | "below_threshold"
   | "paused"
   | "auto_fire_off"

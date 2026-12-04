@@ -4,8 +4,12 @@
 # Label Studio "YOLO"): images plus a .txt label file with the same name, and a
 # data.yaml or classes.txt that lists the source's class names.
 #
-#   map:       source class name -> our class (looper, armyworm_cutworm, aphid_colony)
-#              or null to drop boxes of that class. Unlisted classes are dropped too.
+#   map:       source class name -> our class (looper, armyworm_cutworm, aphid_colony,
+#              other_insect) or null to drop boxes of that class. Unlisted classes are
+#              dropped too. other_insect = an insect or bug that is NOT one of our 3 pests
+#              (ladybug, bee, ant, fly, beetle, grasshopper, spider ...). The model names it
+#              and the turret never sprays it. Do not use it for eggs, droppings, leaf damage
+#              or diseases: those are not insects, keep them null.
 #   group:     optional regex. Photos whose names give the same match are kept in the
 #              same split (use it for several photos of one plant, so near-copies of a
 #              test photo never end up in training).
@@ -15,7 +19,8 @@
 sources:
   # Roboflow Universe leo-bvosh/pest-s0hhq v1 (IP102 photos, 96 classes, CC BY 4.0), YOLOv8
   # export, unzipped to training/raw/pest-s0hhq/. It has no looper class: loopers come from
-  # the two sources below.
+  # the two sources below. Insects that can turn up in a lettuce bed become other_insect;
+  # rice, wheat, citrus and mango pests and tiny mites stay unlisted (dropped).
   pest-s0hhq:
     map:
       army worm: armyworm_cutworm
@@ -32,39 +37,78 @@ sources:
       toxoptera aurantii: aphid_colony
       toxoptera citricidus: aphid_colony
       aphis citricola vander goot: aphid_colony
+      locustoidea: other_insect           # grasshoppers
+      mole cricket: other_insect
+      flea beetle: other_insect
+      blister beetle: other_insect
+      legume blister beetle: other_insect
+      cicadellidae: other_insect          # leafhoppers
+      cicadella viridis: other_insect
+      miridae: other_insect               # plant bugs
+      tarnished plant bug: other_insect
+      alfalfa plant bug: other_insect
+      thrips: other_insect
+      trialeurodes vaporariorum: other_insect   # greenhouse whitefly
+      beet fly: other_insect
+      beet spot flies: other_insect
+      beet weevil: other_insect
+      grub: other_insect
+      wireworm: other_insect
+      pieris canidia: other_insect        # cabbage white
+      papilio xuthus: other_insect        # swallowtail
+      meadow moth: other_insect
+      white margined moth: other_insect
 
   # Roboflow Universe types-of-sports-ball/caterpillar_dataset (CC BY 4.0), YOLOv8 export,
   # unzipped to training/raw/caterpillar-dataset/. Our main looper source; the other six
-  # caterpillars (monarch, swallowtail, ...) are not lettuce pests, so their photos are left out.
+  # caterpillars (monarch, swallowtail, ...) are not our pests, so they are other_insect.
   caterpillar-dataset:
     map:
       cabage looper: looper     # spelled this way in the dataset
       cabbage looper: looper
+      black swallowtail: other_insect
+      cecrepia: other_insect
+      gypsy: other_insect
+      hickory horned devil: other_insect
+      io moth: other_insect
+      monarch: other_insect
 
   # Roboflow Universe tanmaya/yolo_detection-lafjj (CC BY 4.0, cotton pests), YOLOv8 export,
   # unzipped to training/raw/yolo-detection-lafjj/. Semi-loopers are loopers (same moth
-  # subfamily); bollworms are not armyworms, so they are dropped with the other classes.
+  # subfamily). The other cotton pests are not ours, so they are other_insect.
   yolo-detection-lafjj:
     map:
       semi looper: looper
       aphids: aphid_colony
+      cotton bollworm: other_insect
+      pink bollworm: other_insect
+      spotted bollworms: other_insect
+      jassids: other_insect
+      red cotton bug: other_insect
+      stem weevils: other_insect
+      thrips: other_insect
+      whiteflies: other_insect
 
   # Roboflow Universe puzzle-piece-detection/lettuce-pests (CC BY 4.0), aphids and whiteflies
   # on lettuce, YOLOv8 export, unzipped to training/raw/lettuce-pests/. It boxes every single
   # aphid; prepare_dataset.py joins touching aphids into one colony box (--aphid-gap).
-  # Whiteflies are not one of our pests, so they are dropped.
+  # Whiteflies are not one of our pests, so they are other_insect.
   lettuce-pests:
     map:
       aphid: aphid_colony
-      whitefly: null
+      whitefly: other_insect
 
   # Roboflow Universe uet-taxila-x6wdk/pest-detection-v9gfo (CC BY 4.0), 7,200 field photos,
   # unzipped to training/raw/uet-pest-detection/. Sawflies, beetles, leafhoppers and
-  # grasshoppers are not our pests and are dropped.
+  # grasshoppers are not our pests, so they are other_insect.
   uet-pest-detection:
     map:
       aphid: aphid_colony
       armyworm: armyworm_cutworm
+      sawfly: other_insect
+      beetle: other_insect
+      green-leafhopper: other_insect
+      grasshopper: other_insect
 
   # Roboflow Universe esocfall/tobacco-cutworm (MIT licence), Spodoptera litura larvae,
   # unzipped to training/raw/tobacco-cutworm/.
@@ -73,23 +117,33 @@ sources:
       larva: armyworm_cutworm
 
   # Roboflow Universe detection-xq3mv/pests-ux2g8 (CC BY 4.0), 11 pests, unzipped to
-  # training/raw/pests-ux2g8/. Only loopers and armyworms are kept.
+  # training/raw/pests-ux2g8/. Loopers and armyworms are ours; the other insects are
+  # other_insect (spider mites are too small to see, so they stay dropped).
   pests-ux2g8:
     map:
       cabbage loopers: looper
       armyworms: armyworm_cutworm
       fall armyworms: armyworm_cutworm
+      africanized-honey-bees--killer-bees-: other_insect
+      brown-marmorated-stink-bugs: other_insect
+      colorado-potato-beetles: other_insect
+      corn-borers: other_insect
+      corn-earworms: other_insect
+      tomato-hornworms: other_insect
+      western-corn-rootworms: other_insect
 
   # Roboflow Universe fall-armyworm/fall-armyworm (CC BY 4.0), maize field photos, unzipped
   # to training/raw/fall-armyworm/. Only the larva boxes are kept; eggs, frass, damage and
-  # healthy-maize boxes are dropped (photos with only those are left out).
+  # healthy-maize boxes are dropped (photos with only those are left out). They are not
+  # insects, so they must NOT become other_insect.
   fall-armyworm:
     map:
       fall armyworm larva: armyworm_cutworm
 
   # Roboflow Universe cruciferouscrops/cruciferous-pest (CC BY 4.0), pests on cabbage-family
   # crops, segmentation outlines (prepare_dataset.py turns each outline into its box),
-  # unzipped to training/raw/cruciferous-pest/. Adult moths are dropped.
+  # unzipped to training/raw/cruciferous-pest/. Adult moths, beetles, ladybugs (coccinelid)
+  # and the other cabbage pests are not ours, so they are other_insect.
   cruciferous-pest:
     map:
       cabbage looper - larva: looper
@@ -99,6 +153,17 @@ sources:
       tobacco caterpillar: armyworm_cutworm   # = Spodoptera litura larva
       cabbage aphid: aphid_colony
       mustard aphid: aphid_colony
+      cabbage looper - adult: other_insect     # the moth; we spray only the caterpillar
+      diamondback moth - adult: other_insect
+      diamondback moth - larva: other_insect
+      cabbage butterfly: other_insect
+      cabbage webworm: other_insect
+      crucifer leaf webber: other_insect
+      blister beetle: other_insect
+      coccinelid beetle: other_insect          # ladybug, eats aphids
+      crucifer flea beetle: other_insect
+      striped flea beetle: other_insect
+      thrips: other_insect
 
   # iNaturalist photos from fetch_inaturalist.py, after labeling them in Roboflow and
   # exporting as YOLOv8 to training/raw/inaturalist-labeled/. Class names are already ours.
@@ -108,6 +173,7 @@ sources:
       looper: looper
       armyworm_cutworm: armyworm_cutworm
       aphid_colony: aphid_colony
+      other_insect: other_insect
     group: '^inat_(\d+)_'
 
   our-garden-2026-10:
@@ -115,6 +181,7 @@ sources:
       looper: looper
       armyworm_cutworm: armyworm_cutworm
       aphid_colony: aphid_colony
+      other_insect: other_insect
     group: '^(plant\d+)_'   # plant03_top_01.jpg and plant03_under_02.jpg stay together
 
   healthy-leaves:

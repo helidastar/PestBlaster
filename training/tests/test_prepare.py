@@ -193,3 +193,23 @@ def test_odd_number_of_values_is_rejected():
     report = prep.Report()
     assert prep.parse_label("0 0.2 0.3 0.4\n", {0: L}, "x", report) is None
     assert report.warnings
+
+
+def test_other_insect_only_photos_are_capped(tmp_path):
+    src = tmp_path / "raw" / "bugs"
+    src.mkdir(parents=True)
+    (src / "data.yaml").write_text(yaml.safe_dump({"names": ["Ladybug", "Aphid"]}))
+    for i in range(10):
+        photo(src / "images" / f"b{i}.jpg", 200 + i)
+        (src / "labels").mkdir(exist_ok=True)
+        line = "0 0.5 0.5 0.2 0.2\n" if i < 8 else "0 0.5 0.5 0.2 0.2\n1 0.2 0.2 0.1 0.1\n"
+        (src / "labels" / f"b{i}.txt").write_text(line)
+    (tmp_path / "sources.yaml").write_text(yaml.safe_dump({"sources": {
+        "bugs": {"map": {"ladybug": "other_insect", "aphid": "aphid_colony"}}}}))
+    assert prep.main(["--raw", str(tmp_path / "raw"), "--sources", str(tmp_path / "sources.yaml"),
+                      "--out", str(tmp_path / "dataset"), "--aphid-gap", "0", "--max-other-photos", "3"]) == 0
+    got = labels(tmp_path)
+    other = CLASSES.index("other_insect")
+    only_other = [t for _, t in got.values() if {int(l.split()[0]) for l in t.splitlines()} == {other}]
+    assert len(only_other) == 3          # 8 ladybug-only photos capped to 3
+    assert len(got) == 5                 # + the 2 photos that also have aphids

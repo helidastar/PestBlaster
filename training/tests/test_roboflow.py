@@ -31,13 +31,14 @@ def test_maps_roboflow_names_to_our_classes():
     assert map_class("Black Cutworm") == "armyworm_cutworm"
     assert map_class("Aphids") == "aphid_colony"
     assert map_class("Caterpillar") == "armyworm_cutworm"
-    assert map_class("Moth") is None
-    assert map_class("ladybug") is None
+    assert map_class("Moth") == "other_insect"
+    assert map_class("ladybug") == "other_insect"
+    assert map_class("leaf") is None
 
 
 def test_converts_pixel_centres_to_the_app_contract():
     out = to_detections(to_rows(REPLY, min_conf=0.2))
-    assert [d["pest"] for d in out] == ["looper", "aphid_colony", "armyworm_cutworm"]
+    assert [d["pest"] for d in out] == ["looper", "other_insect", "aphid_colony", "armyworm_cutworm"]
     assert out[0]["bbox"] == {"x": 0.45, "y": 0.45, "w": 0.1, "h": 0.1}
 
 
@@ -51,6 +52,6 @@ def test_serves_a_roboflow_model_on_detect():
     Image.new("RGB", (64, 48)).save(buf, "JPEG")
     res = app.post("/detect", content=buf.getvalue(), headers={"content-type": "image/jpeg"})
     assert res.status_code == 200
-    assert len(res.json()["detections"]) == 3
+    assert len(res.json()["detections"]) == 4
     assert client.calls == ["pest-detection-qbalv/3"]
     assert app.get("/health").json()["model"] == "roboflow:pest-detection-qbalv/3"

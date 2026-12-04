@@ -27,9 +27,18 @@ def test_to_detections_clips_and_drops_bad_boxes():
 
 
 def test_check_names():
+    check_names({0: "looper", 1: "armyworm_cutworm", 2: "aphid_colony", 3: "other_insect"})
+    # A model from before other_insect was added still works.
     check_names({0: "looper", 1: "armyworm_cutworm", 2: "aphid_colony"})
     with pytest.raises(SystemExit):
         check_names({0: "armyworm_cutworm", 1: "looper", 2: "aphid_colony"})
+    with pytest.raises(SystemExit):
+        check_names({0: "looper", 1: "armyworm_cutworm", 2: "aphid_colony", 3: "ladybug"})
+
+
+def test_to_detections_names_other_insects():
+    out = to_detections([(0.1, 0.1, 0.2, 0.2, 3, 0.8)])
+    assert out[0]["pest"] == "other_insect"
 
 
 def test_detect_endpoint():

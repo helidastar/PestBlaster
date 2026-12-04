@@ -26,15 +26,23 @@ from fastapi import FastAPI, HTTPException, Request
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CLASSES, ROOT  # noqa: E402
+from common import CLASSES, OTHER_INSECT, ROOT, TARGET_PESTS  # noqa: E402
 
 # (image) -> rows of (x1, y1, x2, y2 as fractions, class id, confidence)
 Predict = Callable[[Image.Image], Iterable[tuple[float, float, float, float, int, float]]]
 
 
 def check_names(names: dict[int, str] | Sequence[str]) -> None:
-    """The model's class list must be exactly ours, in our order."""
+    """The model's class list must be ours, in our order.
+
+    A model trained before other_insect was added (only the 3 target pests) is still
+    accepted: its class ids 0-2 mean the same thing, it just never answers other_insect.
+    """
     got = [names[k] for k in sorted(names)] if isinstance(names, dict) else list(names)
+    if got == TARGET_PESTS:
+        print(f"Note: this model knows only {TARGET_PESTS}, not {OTHER_INSECT}. "
+              "Other insects may be named as one of the pests until it is retrained.")
+        return
     if got != CLASSES:
         raise SystemExit(f"Model classes {got} do not match {CLASSES}. Was it trained on the prepared dataset?")
 

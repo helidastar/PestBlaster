@@ -24,8 +24,9 @@ The model is a **YOLO object detector** (YOLO11n). A classifier would only say *
 | 0 | `looper` | One box per looper, including the arched part |
 | 1 | `armyworm_cutworm` | One box per larva, tight around the body |
 | 2 | `aphid_colony` | One box around each **group** of aphids (not one per aphid). A single isolated aphid gets its own box. Public datasets that box every aphid are joined into colony boxes by `prepare_dataset.py` (`--aphid-gap`, default 1 aphid-width). |
+| 3 | `other_insect` | One box per insect or bug that is **not** one of the three pests: ladybug, bee, ant, fly, beetle, grasshopper, cricket, cockroach, spider. The app shows "Other insect – not a target pest, no spray" and the turret never sprays it. Do not use it for eggs, droppings, leaf damage or disease. |
 
-The order must match `PEST_TYPES` in `src/lib/pests.ts` (a test checks this).
+Classes 0–2 must match `PEST_TYPES` in `src/lib/pests.ts` and class 3 `NON_TARGET` (a test checks this). Without class 3 the model can only answer one of the three pests, so it calls any insect it sees a pest (a cockroach came out as "Aphid colony 68%"). A model trained before class 3 was added still loads in `serve.py`; it just never answers `other_insect`.
 
 ## Setup (laptop, once)
 
@@ -78,7 +79,8 @@ Use [Roboflow](https://roboflow.com) (free, in the browser), [Label Studio](http
    ```
 
 The script:
-- renames source classes to ours and drops the others (a photo with only other species is left out);
+- renames source classes to ours and drops the others (a photo with only dropped classes is left out);
+- keeps at most 1,500 photos that show only other insects (`--max-other-photos`), so they do not outnumber the pest photos;
 - removes unreadable and tiny photos and broken labels;
 - removes copies of the same photo with the same labels (resized or re-saved copies too), keeping the largest; copies with **different** labels are all kept and listed for you to check;
 - shrinks photos to 1280 px on the longest side (`--max-size`);
@@ -169,7 +171,7 @@ The server keeps every detection at 20% confidence or higher; the app's own sett
    python training/serve.py --roboflow pest-detection-qbalv/3
    ```
 
-This model has 19 general classes (Aphid, Caterpillar, Moth, Beetle, Ant, …). Aphid counts as aphid colony and Caterpillar as armyworm/cutworm, because it cannot tell a looper from an armyworm. Roboflow class names are mapped to ours in `CLASS_PATTERNS` in `roboflow_detector.py` (looper, armyworm/cutworm, aphid); anything else (for example ladybugs) is dropped. If step 2 shows one of our pests as "dropped", add its name there. It needs internet, so on the Pi it only works with the pocket Wi-Fi router, and each photo takes a round trip to Roboflow. Use it for demos and testing, not for the response-time test.
+This model has 19 general classes (Aphid, Caterpillar, Moth, Beetle, Ant, …). Aphid counts as aphid colony and Caterpillar as armyworm/cutworm, because it cannot tell a looper from an armyworm. Roboflow class names are mapped to ours in `CLASS_PATTERNS` in `roboflow_detector.py` (looper, armyworm/cutworm, aphid); other insects (ladybug, beetle, bee, ant, fly, moth, ...) become `other_insect`, and anything else is dropped. If step 2 shows one of our pests as "dropped", add its name there. It needs internet, so on the Pi it only works with the pocket Wi-Fi router, and each photo takes a round trip to Roboflow. Use it for demos and testing, not for the response-time test.
 
 ## 5. Measure it (testing strategy B.1)
 

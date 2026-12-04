@@ -33,6 +33,28 @@ describe("decide", () => {
     expect(pickTarget([aphids, larva])?.pest).toBe("armyworm_cutworm");
   });
 
+  const ladybug: Detection = { pest: "other_insect", confidence: 0.95, bbox: { x: 0.4, y: 0.4, w: 0.1, h: 0.1 } };
+
+  it("never targets another insect, even when it is the most confident", () => {
+    expect(pickTarget([ladybug, aphids])?.pest).toBe("aphid_colony");
+    expect(pickTarget([ladybug])).toBeNull();
+  });
+
+  it("names another insect and holds", () => {
+    const d = decide(input({ detections: [ladybug] }));
+    expect(d.action).toBe("hold");
+    if (d.action !== "hold") return;
+    expect(d.reason).toBe("non_target");
+    expect(d.target?.pest).toBe("other_insect");
+  });
+
+  it("still sprays a pest seen next to another insect", () => {
+    const d = decide(input({ detections: [ladybug, larva] }));
+    expect(d.action).toBe("fire");
+    if (d.action !== "fire") return;
+    expect(d.target.pest).toBe("armyworm_cutworm");
+  });
+
   it.each([
     ["no_pest", { detections: [] }],
     ["below_threshold", { detections: [{ ...larva, confidence: 0.4 }] }],

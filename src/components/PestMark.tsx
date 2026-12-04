@@ -1,8 +1,12 @@
-import { PESTS, type PestType } from "@/lib/pests";
+import { PESTS, type DetectedClass } from "@/lib/pests";
 
 /** Each pest has its own shape as well as color, so it never depends on color alone. */
-export function PestShape({ pest, x, y, r = 6, className }: { pest: PestType; x: number; y: number; r?: number; className?: string }) {
+export function PestShape({ pest, x, y, r = 6, className }: { pest: DetectedClass; x: number; y: number; r?: number; className?: string }) {
   const fill = PESTS[pest].color;
+  if (pest === "other_insect") {
+    // Diamond: not a target pest.
+    return <path className={className} d={`M ${x} ${y - r} L ${x + r} ${y} L ${x} ${y + r} L ${x - r} ${y} Z`} style={{ fill }} />;
+  }
   if (pest === "armyworm_cutworm") {
     return <circle className={className} cx={x} cy={y} r={r} style={{ fill }} />;
   }
@@ -20,7 +24,7 @@ export function PestShape({ pest, x, y, r = 6, className }: { pest: PestType; x:
   );
 }
 
-export function PestSwatch({ pest }: { pest: PestType }) {
+export function PestSwatch({ pest }: { pest: DetectedClass }) {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
       <PestShape pest={pest} x={7} y={7} r={5} />
@@ -28,7 +32,7 @@ export function PestSwatch({ pest }: { pest: PestType }) {
   );
 }
 
-export function PestLabel({ pest }: { pest: PestType }) {
+export function PestLabel({ pest }: { pest: DetectedClass }) {
   return (
     <span className="pest-name">
       <PestSwatch pest={pest} />

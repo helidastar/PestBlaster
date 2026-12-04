@@ -37,6 +37,10 @@ CLASS_PATTERNS: list[tuple[str, str]] = [
     # from an armyworm, so its caterpillars count as armyworm/cutworm.
     (r"caterpillar|larva", "armyworm_cutworm"),
     (r"aphid", "aphid_colony"),
+    # Insects that are not our pests: named, never sprayed.
+    (r"lady ?bug|lady ?bird|coccinel|beetle|bee\b|bees\b|wasp|\bant\b|\bants\b|fly|flies|"
+     r"spider|cockroach|roach|grasshopper|locust|cricket|hopper|thrips|weevil|bug|moth|butterfly",
+     "other_insect"),
 ]
 
 

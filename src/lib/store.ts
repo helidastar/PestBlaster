@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { HOLD_REASON_TEXT } from "./decision";
-import { PESTS, type PestType } from "./pests";
+import { PEST_TYPES, PESTS, type DetectedClass, type PestType } from "./pests";
 import type {
   Alert,
   AlertKind,
@@ -161,13 +161,18 @@ export function saveCapture(
   const target = input.decision.target;
   if (target && input.decision.action === "fire") {
     maybePestAlert(db, target.pest, `${PESTS[target.pest].label} found. Spraying now.`);
-  } else if (target && input.decision.action === "hold" && input.decision.reason !== "below_threshold") {
+  } else if (
+    target &&
+    input.decision.action === "hold" &&
+    input.decision.reason !== "below_threshold" &&
+    input.decision.reason !== "non_target" // other insects are logged, no alert
+  ) {
     maybePestAlert(db, target.pest, `${PESTS[target.pest].label} found. Not sprayed: ${HOLD_REASON_TEXT[input.decision.reason].toLowerCase()}.`);
   }
   return captureId;
 }
 
-function maybePestAlert(db: DatabaseSync, pest: PestType, message: string) {
+function maybePestAlert(db: DatabaseSync, pest: DetectedClass, message: string) {
   const since = new Date(Date.now() - PEST_ALERT_GAP_MIN * 60_000).toISOString();
   const recent = db
     .prepare("SELECT 1 FROM alerts WHERE kind = 'pest' AND created_at >= ? AND message LIKE ? LIMIT 1")
@@ -193,7 +198,7 @@ function toCaptures(db: DatabaseSync, rows: Row[]): CaptureRecord[] {
       .filter((d) => d.capture_id === r.id)
       .map((d) => ({
         id: d.id as number,
-        pest: d.pest as PestType,
+        pest: d.pest as DetectedClass,
         confidence: d.confidence as number,
         bbox: { x: d.x as number, y: d.y as number, w: d.w as number, h: d.h as number },
       })),
@@ -203,7 +208,7 @@ function toCaptures(db: DatabaseSync, rows: Row[]): CaptureRecord[] {
 /** Captures that contain at least one detection, newest first. */
 export function listPestCaptures(
   db: DatabaseSync,
-  opts: { limit?: number; pest?: PestType } = {},
+  opts: { limit?: number; pest?: DetectedClass } = {},
 ): CaptureRecord[] {
   const limit = Math.min(opts.limit ?? 30, 200);
   const rows = (
@@ -239,8 +244,11 @@ export function recordFire(
   let pest: PestType | null = null;
   if (input.captureId) {
     const r = db
-      .prepare("SELECT pest FROM detections WHERE capture_id = ? ORDER BY confidence DESC LIMIT 1")
-      .get(input.captureId) as Row | undefined;
+      .prepare(
+        `SELECT pest FROM detections WHERE capture_id = ? AND pest IN (${PEST_TYPES.map(() => "?").join(",")})
+         ORDER BY confidence DESC LIMIT 1`,
+      )
+      .get(input.captureId, ...PEST_TYPES) as Row | undefined;
     pest = (r?.pest as PestType) ?? null;
   }
   const res = db

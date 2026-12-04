@@ -1,4 +1,4 @@
-import { isPestType } from "../pests";
+import { isDetectedClass } from "../pests";
 import type { Detection } from "../types";
 import type { Detector, DetectorInput } from "./types";
 
@@ -28,7 +28,7 @@ export function createHttpDetector(url: string, fetchImpl: typeof fetch = fetch)
   };
 }
 
-/** Keeps only well-formed detections of the three supported pests. */
+/** Keeps only well-formed detections of the three pests and of other insects. */
 export function parseDetections(raw: unknown): Detection[] {
   if (!Array.isArray(raw)) return [];
   const out: Detection[] = [];
@@ -37,7 +37,7 @@ export function parseDetections(raw: unknown): Detection[] {
     const d = item as Record<string, unknown>;
     const b = d.bbox as Record<string, unknown> | undefined;
     const nums = b && [b.x, b.y, b.w, b.h];
-    if (!isPestType(d.pest) || typeof d.confidence !== "number" || !nums) continue;
+    if (!isDetectedClass(d.pest) || typeof d.confidence !== "number" || !nums) continue;
     if (!nums.every((n) => typeof n === "number" && n >= 0 && n <= 1)) continue;
     out.push({
       pest: d.pest,

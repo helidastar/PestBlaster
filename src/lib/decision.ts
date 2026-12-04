@@ -1,4 +1,5 @@
 import { aimAt } from "./targeting";
+import { isPestType } from "./pests";
 import type { Decision, Detection, DeviceSettings, Mode, Pose } from "./types";
 
 export interface DecisionInput {
@@ -14,12 +15,19 @@ export interface DecisionInput {
 /** Below this level the pump would run dry, so the turret never fires. */
 export const RESERVOIR_EMPTY_PCT = 3;
 
-/** Highest-confidence detection; ties go to the larger box (closer / bigger infestation). */
-export function pickTarget(detections: Detection[]): Detection | null {
+function strongest(detections: Detection[]): Detection | null {
   if (detections.length === 0) return null;
   return [...detections].sort(
     (a, b) => b.confidence - a.confidence || b.bbox.w * b.bbox.h - a.bbox.w * a.bbox.h,
   )[0];
+}
+
+/**
+ * Highest-confidence target pest; ties go to the larger box (closer / bigger infestation).
+ * Other insects are never a target.
+ */
+export function pickTarget(detections: Detection[]): Detection | null {
+  return strongest(detections.filter((d) => isPestType(d.pest)));
 }
 
 /**
@@ -28,7 +36,12 @@ export function pickTarget(detections: Detection[]): Detection | null {
  */
 export function decide(input: DecisionInput): Decision {
   const target = pickTarget(input.detections);
-  if (!target) return { action: "hold", reason: "no_pest", target: null };
+  if (!target) {
+    // Only other insects (ladybug, bee, ...) in view: name it, never spray it.
+    const other = strongest(input.detections);
+    if (other) return { action: "hold", reason: "non_target", target: other };
+    return { action: "hold", reason: "no_pest", target: null };
+  }
   if (target.confidence < input.settings.confidenceThreshold) {
     return { action: "hold", reason: "below_threshold", target };
   }
@@ -51,6 +64,7 @@ export function decide(input: DecisionInput): Decision {
 
 export const HOLD_REASON_TEXT: Record<string, string> = {
   no_pest: "No pest in view",
+  non_target: "Other insect – not a target pest, no spray",
   below_threshold: "Not sure enough to spray",
   paused: "Turret paused",
   auto_fire_off: "Auto-spray is off",
