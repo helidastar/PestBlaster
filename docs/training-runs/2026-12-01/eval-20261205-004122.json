@@ -1,0 +1,623 @@
+{
+  "by_threshold": {
+    "0.2": {
+      "per_class": {
+        "looper": {
+          "precision": 0.927,
+          "recall": 0.913,
+          "f1": 0.92,
+          "tp": 115,
+          "fp": 9,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.865,
+          "recall": 0.901,
+          "f1": 0.883,
+          "tp": 538,
+          "fp": 84,
+          "fn": 59
+        },
+        "aphid_colony": {
+          "precision": 0.803,
+          "recall": 0.827,
+          "f1": 0.815,
+          "tp": 196,
+          "fp": 48,
+          "fn": 41
+        }
+      },
+      "overall": {
+        "precision": 0.858,
+        "recall": 0.884,
+        "f1": 0.871,
+        "tp": 849,
+        "fp": 141,
+        "fn": 111
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0192
+    },
+    "0.25": {
+      "per_class": {
+        "looper": {
+          "precision": 0.927,
+          "recall": 0.913,
+          "f1": 0.92,
+          "tp": 115,
+          "fp": 9,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.883,
+          "recall": 0.894,
+          "f1": 0.889,
+          "tp": 534,
+          "fp": 71,
+          "fn": 63
+        },
+        "aphid_colony": {
+          "precision": 0.831,
+          "recall": 0.827,
+          "f1": 0.829,
+          "tp": 196,
+          "fp": 40,
+          "fn": 41
+        }
+      },
+      "overall": {
+        "precision": 0.876,
+        "recall": 0.88,
+        "f1": 0.878,
+        "tp": 845,
+        "fp": 120,
+        "fn": 115
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0193
+    },
+    "0.3": {
+      "per_class": {
+        "looper": {
+          "precision": 0.935,
+          "recall": 0.913,
+          "f1": 0.924,
+          "tp": 115,
+          "fp": 8,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.904,
+          "recall": 0.884,
+          "f1": 0.894,
+          "tp": 528,
+          "fp": 56,
+          "fn": 69
+        },
+        "aphid_colony": {
+          "precision": 0.838,
+          "recall": 0.81,
+          "f1": 0.824,
+          "tp": 192,
+          "fp": 37,
+          "fn": 45
+        }
+      },
+      "overall": {
+        "precision": 0.892,
+        "recall": 0.87,
+        "f1": 0.881,
+        "tp": 835,
+        "fp": 101,
+        "fn": 125
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.019
+    },
+    "0.35": {
+      "per_class": {
+        "looper": {
+          "precision": 0.95,
+          "recall": 0.913,
+          "f1": 0.931,
+          "tp": 115,
+          "fp": 6,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.913,
+          "recall": 0.879,
+          "f1": 0.896,
+          "tp": 525,
+          "fp": 50,
+          "fn": 72
+        },
+        "aphid_colony": {
+          "precision": 0.853,
+          "recall": 0.81,
+          "f1": 0.831,
+          "tp": 192,
+          "fp": 33,
+          "fn": 45
+        }
+      },
+      "overall": {
+        "precision": 0.903,
+        "recall": 0.867,
+        "f1": 0.885,
+        "tp": 832,
+        "fp": 89,
+        "fn": 128
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.019
+    },
+    "0.4": {
+      "per_class": {
+        "looper": {
+          "precision": 0.95,
+          "recall": 0.913,
+          "f1": 0.931,
+          "tp": 115,
+          "fp": 6,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.919,
+          "recall": 0.869,
+          "f1": 0.893,
+          "tp": 519,
+          "fp": 46,
+          "fn": 78
+        },
+        "aphid_colony": {
+          "precision": 0.864,
+          "recall": 0.806,
+          "f1": 0.834,
+          "tp": 191,
+          "fp": 30,
+          "fn": 46
+        }
+      },
+      "overall": {
+        "precision": 0.91,
+        "recall": 0.859,
+        "f1": 0.884,
+        "tp": 825,
+        "fp": 82,
+        "fn": 135
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0191
+    },
+    "0.45": {
+      "per_class": {
+        "looper": {
+          "precision": 0.958,
+          "recall": 0.913,
+          "f1": 0.935,
+          "tp": 115,
+          "fp": 5,
+          "fn": 11
+        },
+        "armyworm_cutworm": {
+          "precision": 0.926,
+          "recall": 0.859,
+          "f1": 0.891,
+          "tp": 513,
+          "fp": 41,
+          "fn": 84
+        },
+        "aphid_colony": {
+          "precision": 0.884,
+          "recall": 0.802,
+          "f1": 0.841,
+          "tp": 190,
+          "fp": 25,
+          "fn": 47
+        }
+      },
+      "overall": {
+        "precision": 0.92,
+        "recall": 0.852,
+        "f1": 0.885,
+        "tp": 818,
+        "fp": 71,
+        "fn": 142
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.019
+    },
+    "0.5": {
+      "per_class": {
+        "looper": {
+          "precision": 0.966,
+          "recall": 0.905,
+          "f1": 0.934,
+          "tp": 114,
+          "fp": 4,
+          "fn": 12
+        },
+        "armyworm_cutworm": {
+          "precision": 0.93,
+          "recall": 0.849,
+          "f1": 0.888,
+          "tp": 507,
+          "fp": 38,
+          "fn": 90
+        },
+        "aphid_colony": {
+          "precision": 0.921,
+          "recall": 0.789,
+          "f1": 0.85,
+          "tp": 187,
+          "fp": 16,
+          "fn": 50
+        }
+      },
+      "overall": {
+        "precision": 0.933,
+        "recall": 0.842,
+        "f1": 0.885,
+        "tp": 808,
+        "fp": 58,
+        "fn": 152
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.019
+    },
+    "0.55": {
+      "per_class": {
+        "looper": {
+          "precision": 0.974,
+          "recall": 0.889,
+          "f1": 0.929,
+          "tp": 112,
+          "fp": 3,
+          "fn": 14
+        },
+        "armyworm_cutworm": {
+          "precision": 0.934,
+          "recall": 0.831,
+          "f1": 0.879,
+          "tp": 496,
+          "fp": 35,
+          "fn": 101
+        },
+        "aphid_colony": {
+          "precision": 0.918,
+          "recall": 0.759,
+          "f1": 0.831,
+          "tp": 180,
+          "fp": 16,
+          "fn": 57
+        }
+      },
+      "overall": {
+        "precision": 0.936,
+        "recall": 0.821,
+        "f1": 0.875,
+        "tp": 788,
+        "fp": 54,
+        "fn": 172
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0189
+    },
+    "0.6": {
+      "per_class": {
+        "looper": {
+          "precision": 0.982,
+          "recall": 0.881,
+          "f1": 0.929,
+          "tp": 111,
+          "fp": 2,
+          "fn": 15
+        },
+        "armyworm_cutworm": {
+          "precision": 0.944,
+          "recall": 0.819,
+          "f1": 0.877,
+          "tp": 489,
+          "fp": 29,
+          "fn": 108
+        },
+        "aphid_colony": {
+          "precision": 0.935,
+          "recall": 0.726,
+          "f1": 0.817,
+          "tp": 172,
+          "fp": 12,
+          "fn": 65
+        }
+      },
+      "overall": {
+        "precision": 0.947,
+        "recall": 0.804,
+        "f1": 0.87,
+        "tp": 772,
+        "fp": 43,
+        "fn": 188
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0188
+    },
+    "0.65": {
+      "per_class": {
+        "looper": {
+          "precision": 0.982,
+          "recall": 0.849,
+          "f1": 0.911,
+          "tp": 107,
+          "fp": 2,
+          "fn": 19
+        },
+        "armyworm_cutworm": {
+          "precision": 0.956,
+          "recall": 0.794,
+          "f1": 0.867,
+          "tp": 474,
+          "fp": 22,
+          "fn": 123
+        },
+        "aphid_colony": {
+          "precision": 0.948,
+          "recall": 0.688,
+          "f1": 0.797,
+          "tp": 163,
+          "fp": 9,
+          "fn": 74
+        }
+      },
+      "overall": {
+        "precision": 0.958,
+        "recall": 0.775,
+        "f1": 0.857,
+        "tp": 744,
+        "fp": 33,
+        "fn": 216
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0179
+    },
+    "0.7": {
+      "per_class": {
+        "looper": {
+          "precision": 0.98,
+          "recall": 0.77,
+          "f1": 0.862,
+          "tp": 97,
+          "fp": 2,
+          "fn": 29
+        },
+        "armyworm_cutworm": {
+          "precision": 0.961,
+          "recall": 0.752,
+          "f1": 0.844,
+          "tp": 449,
+          "fp": 18,
+          "fn": 148
+        },
+        "aphid_colony": {
+          "precision": 0.945,
+          "recall": 0.654,
+          "f1": 0.773,
+          "tp": 155,
+          "fp": 9,
+          "fn": 82
+        }
+      },
+      "overall": {
+        "precision": 0.96,
+        "recall": 0.73,
+        "f1": 0.83,
+        "tp": 701,
+        "fp": 29,
+        "fn": 259
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0177
+    },
+    "0.75": {
+      "per_class": {
+        "looper": {
+          "precision": 0.977,
+          "recall": 0.675,
+          "f1": 0.798,
+          "tp": 85,
+          "fp": 2,
+          "fn": 41
+        },
+        "armyworm_cutworm": {
+          "precision": 0.974,
+          "recall": 0.688,
+          "f1": 0.807,
+          "tp": 411,
+          "fp": 11,
+          "fn": 186
+        },
+        "aphid_colony": {
+          "precision": 0.959,
+          "recall": 0.591,
+          "f1": 0.731,
+          "tp": 140,
+          "fp": 6,
+          "fn": 97
+        }
+      },
+      "overall": {
+        "precision": 0.971,
+        "recall": 0.662,
+        "f1": 0.788,
+        "tp": 636,
+        "fp": 19,
+        "fn": 324
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0175
+    },
+    "0.8": {
+      "per_class": {
+        "looper": {
+          "precision": 1.0,
+          "recall": 0.548,
+          "f1": 0.708,
+          "tp": 69,
+          "fp": 0,
+          "fn": 57
+        },
+        "armyworm_cutworm": {
+          "precision": 0.988,
+          "recall": 0.573,
+          "f1": 0.725,
+          "tp": 342,
+          "fp": 4,
+          "fn": 255
+        },
+        "aphid_colony": {
+          "precision": 0.99,
+          "recall": 0.405,
+          "f1": 0.575,
+          "tp": 96,
+          "fp": 1,
+          "fn": 141
+        }
+      },
+      "overall": {
+        "precision": 0.99,
+        "recall": 0.528,
+        "f1": 0.689,
+        "tp": 507,
+        "fp": 5,
+        "fn": 453
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0162
+    },
+    "0.85": {
+      "per_class": {
+        "looper": {
+          "precision": 1.0,
+          "recall": 0.214,
+          "f1": 0.353,
+          "tp": 27,
+          "fp": 0,
+          "fn": 99
+        },
+        "armyworm_cutworm": {
+          "precision": 0.991,
+          "recall": 0.384,
+          "f1": 0.553,
+          "tp": 229,
+          "fp": 2,
+          "fn": 368
+        },
+        "aphid_colony": {
+          "precision": 1.0,
+          "recall": 0.139,
+          "f1": 0.244,
+          "tp": 33,
+          "fp": 0,
+          "fn": 204
+        }
+      },
+      "overall": {
+        "precision": 0.993,
+        "recall": 0.301,
+        "f1": 0.462,
+        "tp": 289,
+        "fp": 2,
+        "fn": 671
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0124
+    },
+    "0.9": {
+      "per_class": {
+        "looper": {
+          "precision": 1.0,
+          "recall": 0.008,
+          "f1": 0.016,
+          "tp": 1,
+          "fp": 0,
+          "fn": 125
+        },
+        "armyworm_cutworm": {
+          "precision": 0.984,
+          "recall": 0.211,
+          "f1": 0.348,
+          "tp": 126,
+          "fp": 2,
+          "fn": 471
+        },
+        "aphid_colony": {
+          "precision": 1.0,
+          "recall": 0.042,
+          "f1": 0.081,
+          "tp": 10,
+          "fp": 0,
+          "fn": 227
+        }
+      },
+      "overall": {
+        "precision": 0.986,
+        "recall": 0.143,
+        "f1": 0.249,
+        "tp": 137,
+        "fp": 2,
+        "fn": 823
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0053
+    },
+    "0.95": {
+      "per_class": {
+        "looper": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 126
+        },
+        "armyworm_cutworm": {
+          "precision": 0.991,
+          "recall": 0.183,
+          "f1": 0.308,
+          "tp": 109,
+          "fp": 1,
+          "fn": 488
+        },
+        "aphid_colony": {
+          "precision": 1.0,
+          "recall": 0.008,
+          "f1": 0.017,
+          "tp": 2,
+          "fp": 0,
+          "fn": 235
+        }
+      },
+      "overall": {
+        "precision": 0.991,
+        "recall": 0.116,
+        "f1": 0.207,
+        "tp": 111,
+        "fp": 1,
+        "fn": 849
+      },
+      "false_spray_on_no_pest_photos": 0,
+      "center_error_mean": 0.0026
+    }
+  },
+  "best_threshold": 0.5,
+  "url": "http://localhost:8000/detect",
+  "split": "test",
+  "photos": 757,
+  "iou": 0.5,
+  "ms_per_photo": {
+    "mean": 80.0,
+    "median": 77.8,
+    "p95": 89.8
+  },
+  "measured_at": "2026-12-05 00:41"
+}
