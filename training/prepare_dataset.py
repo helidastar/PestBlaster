@@ -9,7 +9,8 @@ What it does:
   2. Renames source classes to ours (looper, armyworm_cutworm, aphid_colony, other_insect),
      drops the rest. other_insect = any insect that is not one of our 3 pests; it is never
      sprayed. Photos that show only other insects are capped (--max-other-photos) so they
-     do not outnumber the pest photos.
+     do not outnumber the pest photos. A source can also set max_photos (used for big
+     public no-pest sets, so they stay a small share of the dataset).
   3. Removes unreadable and tiny photos, broken label lines, and duplicates
      (including resized copies: the largest copy is kept).
   4. Joins aphid boxes that touch or nearly touch into one aphid_colony box, because many
@@ -228,6 +229,32 @@ def cap_other_only(items: list[Item], limit: int, manifest: dict[str, str], seed
     report.dropped["other-insect-only photo over --max-other-photos"] += len(other_only) - len(keep)
     capped = {id(it) for it in other_only} - keep
     return [it for it in items if id(it) not in capped]
+
+
+def cap_per_source(items: list[Item], config: dict, manifest: dict[str, str], seed: int,
+                   report: Report) -> list[Item]:
+    """Keep at most `max_photos` photos from each source that sets it in sources.yaml.
+
+    Photos already in the manifest are kept first, so a test photo stays in test; the rest
+    are picked at random (same seed = same pick).
+    """
+    sources = (config or {}).get("sources") or {}
+    drop: set[int] = set()
+    for name, spec in sources.items():
+        limit = (spec or {}).get("max_photos")
+        if limit is None:
+            continue
+        mine = [it for it in items if it.source == name]
+        if len(mine) <= limit:
+            continue
+        known = [it for it in mine if it.key in manifest]
+        fresh = sorted((it for it in mine if it.key not in manifest), key=lambda it: it.key)
+        random.Random(f"{seed}/{name}").shuffle(fresh)
+        keep = {id(it) for it in (known + fresh)[:max(int(limit), len(known))]}
+        cut = [id(it) for it in mine if id(it) not in keep]
+        report.dropped[f"photo over max_photos of {name}"] += len(cut)
+        drop.update(cut)
+    return [it for it in items if id(it) not in drop]
 
 
 # ---------- aphid colonies ----------
@@ -512,7 +539,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.sources} not found. Copy sources.example.yaml to sources.yaml and list your folders.")
         return 1
     report = Report()
-    items = load_sources(yaml.safe_load(args.sources.read_text()), args.raw, report)
+    config = yaml.safe_load(args.sources.read_text())
+    items = load_sources(config, args.raw, report)
     merge_all_colonies(items, args.aphid_gap, report)
     items = dedupe(inspect(items, report), report)
     if not items:
@@ -523,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = args.out / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     items = cap_other_only(items, args.max_other_photos, manifest, args.seed, report)
+    items = cap_per_source(items, config, manifest, args.seed, report)
     splits = assign_splits(items, manifest, args.seed)
     table = summarize(items, splits)
     print_summary(table, report)

@@ -32,7 +32,9 @@ The same notebook runs on **Google Colab** and on **Kaggle**; it finds out which
 1. Your Kaggle account must be phone-verified (needed for GPU and Internet).
 2. Right panel → **Session options**: Accelerator **GPU T4 x2**, **Internet on**.
 3. **Add-ons → Secrets** → add `ROBOFLOW_API_KEY` and tick it for this notebook.
-4. **Save Version → Save & Run All (Commit)**. Everything is saved to `/kaggle/working/pestblaster/`
+4. Optional but recommended: our own no-pest photos (faces, hands, soil, healthy lettuce) as a dataset
+   whose name contains `no-pest`, added with **Add Input**. (Colab: put them in `MyDrive/pestblaster/no-pest/`.)
+5. **Save Version → Save & Run All (Commit)**. Everything is saved to `/kaggle/working/pestblaster/`
    and shows up in the version's **Output** tab.
 
 **If a run stops part-way** (Colab GPU limit, Kaggle 12-hour limit) just run the notebook again:
@@ -66,7 +68,15 @@ ROBOFLOW_SOURCES = {
     'pests-ux2g8':          ('charitys-workspace-mgd6i', 'pests-ux2g8-oiudn', 1),
     'fall-armyworm':        ('charitys-workspace-mgd6i', 'fall-armyworm-ql9od', 1),
     'cruciferous-pest':     ('charitys-workspace-mgd6i', 'cruciferous-pest-ow04t', 1),   # outlines, read as boxes
+    # No-pest photos (all labels ignored), so faces, hands and bare leaves are not called pests.
+    # Downloaded straight from Roboflow Universe; version None = the newest version.
+    'lettuce-healthy':       ('hydromac', 'lettuce-healthy', None),
+    'leafy-vegetable-crops': ('tsqs-workspace', 'leafy-vegetable-crops', None),
+    'faces':                 ('vibs', 'face-detection-mik1i-a1ujt', None),
 }
+# Our own no-pest photos (faces, hands, soil, healthy lettuce ...), copied to training/raw/own-no-pest/.
+# Colab: put them in MyDrive/pestblaster/no-pest/. Kaggle: upload the folder as a dataset whose name
+# contains "no-pest" and add it with Add Input.
 BASE_MODEL = 'yolo11n.pt'   # small and fast; try 'yolo11s.pt' if accuracy is too low
 EPOCHS     = 150
 PATIENCE   = 30             # stop early when validation stops improving for this many epochs
@@ -239,6 +249,27 @@ def unpack(saved):
         raise RuntimeError(saved + ' is not a valid zip. Wait for the upload to finish, then run again.')
     return os.path.join(dest, 'dataset')
 
+def own_no_pest_folders():
+    \"\"\"Folders holding our own no-pest photos (see ROBOFLOW_SOURCES).\"\"\"
+    if IN_COLAB:
+        return [d for d in [os.path.join(SAVE_ROOT, 'no-pest')] if os.path.isdir(d)]
+    if IN_KAGGLE:
+        return sorted(d for d in glob.glob('/kaggle/input/**/', recursive=True)
+                      if any(k in os.path.basename(d.rstrip('/')).lower() for k in ('no-pest', 'no_pest', 'nopest')))
+    return [d for d in [os.environ.get('PB_NO_PEST_DIR', '')] if d and os.path.isdir(d)]
+
+def copy_own_no_pest(dest):
+    os.makedirs(dest, exist_ok=True)
+    n = 0
+    for folder in own_no_pest_folders():
+        for p in glob.glob(os.path.join(folder, '**', '*'), recursive=True):
+            if os.path.splitext(p)[1].lower() in ('.jpg', '.jpeg', '.png', '.bmp', '.webp'):
+                shutil.copy(p, os.path.join(dest, os.path.basename(p)))
+                n += 1
+    print(f'Our own no-pest photos: {n}')
+    if n == 0:
+        print('WARNING: none found. Colab: MyDrive/pestblaster/no-pest/. Kaggle: Add Input a dataset named "...no-pest...".')
+
 def build_from_roboflow():
     rf_key = roboflow_key()
     subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'roboflow'], check=True)
@@ -251,7 +282,12 @@ def build_from_roboflow():
     for folder, (ws, proj, ver) in ROBOFLOW_SOURCES.items():
         dest = os.path.join(raw, folder)
         if not os.path.exists(os.path.join(dest, 'data.yaml')):
-            rf.workspace(ws).project(proj).version(ver).download('yolov8', location=dest)
+            project = rf.workspace(ws).project(proj)
+            if ver is None:
+                ver = max(int(str(v.version).split('/')[-1]) for v in project.versions())
+            print(f'{folder}: {ws}/{proj} version {ver}')
+            project.version(ver).download('yolov8', location=dest)
+    copy_own_no_pest(os.path.join(raw, 'own-no-pest'))
     shutil.copy(os.path.join(repo, 'training', 'sources.example.yaml'), os.path.join(repo, 'training', 'sources.yaml'))
     out = os.path.join(repo, 'training', 'dataset')
     os.makedirs(out, exist_ok=True)
@@ -418,6 +454,20 @@ metrics = {
     'speed_ms_per_image': {k: round(v, 1) for k, v in res.speed.items()},
 }
 print(json.dumps(metrics, indent=2))
+
+# No-pest test photos (faces, bare leaves ...) on which the model still finds a target pest,
+# at the suggested threshold: each one would be a wrong spray.
+SPRAY_CONF = best_conf if best_conf is not None else 0.45
+no_pest = [os.path.join(DATA_DIR, 'images', 'test', os.path.basename(l)[:-4] + '.jpg')
+           for l in glob.glob(os.path.join(DATA_DIR, 'labels', 'test', '*.txt')) if not open(l).read().strip()]
+wrong = 0
+for i in range(0, len(no_pest), 32):
+    for r in best.predict(no_pest[i:i + 32], imgsz=IMGSZ, conf=SPRAY_CONF, device=EVAL_DEVICE, verbose=False):
+        wrong += any(int(c) < len(TARGET_PESTS) for c in r.boxes.cls.tolist())
+metrics['no_pest_test_photos'] = len(no_pest)
+metrics['false_spray_on_no_pest_photos'] = wrong
+metrics['false_spray_rate'] = round(wrong / len(no_pest), 3) if no_pest else None
+print(f'No-pest test photos: {len(no_pest)}, would be sprayed at conf {SPRAY_CONF:.2f}: {wrong}')
 
 ok_map = metrics['overall']['mAP50'] >= TARGET_MAP50
 ok_recall = all(per_class[c] is None or per_class[c]['recall'] >= TARGET_RECALL for c in TARGET_PESTS)

@@ -213,3 +213,28 @@ def test_other_insect_only_photos_are_capped(tmp_path):
     only_other = [t for _, t in got.values() if {int(l.split()[0]) for l in t.splitlines()} == {other}]
     assert len(only_other) == 3          # 8 ladybug-only photos capped to 3
     assert len(got) == 5                 # + the 2 photos that also have aphids
+
+
+def test_max_photos_caps_a_no_pest_source_and_keeps_test_photos(raw):
+    faces = raw / "raw" / "faces"
+    for i in range(10):
+        photo(faces / "train" / "images" / f"f{i}.jpg", 300 + i)
+    (faces / "train" / "labels").mkdir(parents=True)
+    (faces / "train" / "labels" / "f0.txt").write_text("0 0.5 0.5 0.3 0.3\n")  # face box, ignored
+    spec = yaml.safe_load((raw / "sources.yaml").read_text())
+    spec["sources"]["faces"] = {"negatives": True, "max_photos": 3}
+    (raw / "sources.yaml").write_text(yaml.safe_dump(spec))
+    assert run(raw) == 0
+    got = labels(raw)
+    assert sum(1 for _, t in got.values() if t == "") == 4 + 3   # healthy (no cap) + 3 faces
+    report = json.loads((raw / "dataset" / "report.json").read_text())
+    assert report["dropped"]["photo over max_photos of faces"] == 7
+
+    # Raising the cap later keeps every face photo that was already picked, in the same split.
+    before = {k: v for k, v in got.items() if v[1] == ""}
+    spec["sources"]["faces"]["max_photos"] = 6
+    (raw / "sources.yaml").write_text(yaml.safe_dump(spec))
+    assert run(raw) == 0
+    after = labels(raw)
+    assert all(after[k][0] == split for k, (split, _) in before.items())
+    assert sum(1 for _, t in after.values() if t == "") == 4 + 6

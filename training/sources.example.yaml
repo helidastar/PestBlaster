@@ -184,5 +184,32 @@ sources:
       other_insect: other_insect
     group: '^(plant\d+)_'   # plant03_top_01.jpg and plant03_under_02.jpg stay together
 
-  healthy-leaves:
+  # ---------- no-pest photos (negatives: true, labels ignored) ----------
+  # Without these the model has never seen a photo with no pest in it, so it calls faces,
+  # hands and bare leaves a pest. Keep them to roughly 10-20% of all photos (max_photos).
+  # The photos must have NO looper, armyworm/cutworm or aphid in them: check before adding.
+
+  # Our own no-pest photos (faces and hands at 0.5-1 m, soil, healthy lettuce, leaves with
+  # holes but no pest, pots, the bench), taken with our camera. Never capped. The notebook
+  # copies them here from MyDrive/pestblaster/no-pest/ (Colab) or a Kaggle input dataset
+  # whose name contains "no-pest". Name them plantNN_... so shots of one plant stay together.
+  own-no-pest:
     negatives: true
+    group: '^(plant\d+)_'
+
+  # Roboflow Universe hydromac/lettuce-healthy (CC BY 4.0), healthy lettuce.
+  lettuce-healthy:
+    negatives: true
+    max_photos: 500
+
+  # Roboflow Universe tsqs-workspace/leafy-vegetable-crops (CC BY 4.0), healthy and diseased
+  # lettuce leaves. Disease spots are not pests, so they are good "do not spray" examples.
+  leafy-vegetable-crops:
+    negatives: true
+    max_photos: 400
+
+  # Roboflow Universe vibs/face-detection-mik1i-a1ujt (CC BY 4.0), people's faces in many
+  # places (and some hand signs). The face boxes are ignored: whole photos count as no pest.
+  faces:
+    negatives: true
+    max_photos: 600

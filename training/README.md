@@ -48,7 +48,7 @@ Read each dataset's license before use; most allow academic use only, which fits
 | [Roboflow Universe](https://universe.roboflow.com) | Search "aphid", "armyworm", "cutworm", "spodoptera", "cabbage looper", "caterpillar" | Many are already labeled with boxes. Export as **YOLOv8**. Check each dataset's license and class names. |
 | [IP102](https://github.com/xpwu95/IP102) | Its detection subset has bounding boxes for 102 insect pests | Check its class list for aphids, loopers, armyworms and cutworms, and use only those. Academic use. |
 | [iNaturalist](https://www.inaturalist.org) | Research-grade observations of *Spodoptera litura*, *Agrotis* spp., *Trichoplusia ni*, aphids | Real field photos, but no boxes: they must be labeled by us. `python training/fetch_inaturalist.py --per-class 300` downloads CC0 / CC BY photos (larvae only for the caterpillars) into `training/raw/inaturalist/<class>/` and writes `credits.csv` for the thesis. Upload them to Roboflow, label, export as YOLOv8 and add the export as a source. |
-| **No-pest photos** | Healthy lettuce, bite holes without a pest, water drops, soil, bird droppings, leaf veins | Teaches the model when **not** to spray. Aim for about 10–20% of the dataset. |
+| **No-pest photos** | **Faces and hands at 0.5–1 m**, healthy lettuce, bite holes without a pest, water drops, soil, bird droppings, leaf veins, pots, the bench | Teaches the model when **not** to spray. Without them it calls a face a pest. Aim for about 10–20% of the dataset. The notebook adds three public CC BY 4.0 sets (healthy lettuce, lettuce leaves, faces) on top of our own; see section 3. |
 
 ### Taking our own photos
 - Use the turret camera (OV5640) once it works; until then a phone at the same distance is fine.
@@ -95,6 +95,7 @@ The notebook [`pestblaster_detector_colab.ipynb`](pestblaster_detector_colab.ipy
 
 The dataset comes one of two ways (`DATA_SOURCE` in the notebook's step 1):
 - **`'roboflow'` (default):** the notebook downloads our Roboflow copies of the public datasets (looper, armyworm/cutworm and aphid photos; CC BY 4.0, one MIT; listed in `ROBOFLOW_SOURCES`), runs `prepare_dataset.py` with `sources.example.yaml`, and saves `dataset.zip` and `manifest.json` next to the runs, so the test photos stay the same in later runs. It needs the Roboflow private API key as a secret named `ROBOFLOW_API_KEY` (steps below). Never paste the key into a cell.
+- **No-pest photos** come with the `'roboflow'` option too: three public Roboflow Universe sets (healthy lettuce, lettuce leaves with diseases, people's faces; all CC BY 4.0, newest version, capped by `max_photos` in `sources.example.yaml`) plus **our own** no-pest photos. Put ours in `MyDrive/pestblaster/no-pest/` (Colab), or upload the folder as a Kaggle dataset whose name contains `no-pest` (for example `pestblaster-no-pest`) and add it with **Add Input** (Kaggle). The notebook prints how many it found. Step 5 then reports how many no-pest test photos would still be sprayed (`false_spray_on_no_pest_photos` in `metrics.json`).
 - **`'saved_zip'`** (old name `'drive_zip'`): use a `dataset.zip` you built with `prepare_dataset.py --zip`. Colab: upload it to `MyDrive/pestblaster/dataset.zip`. Kaggle: upload it as a Kaggle dataset and add it with **Add Input**.
 
 ### Colab
@@ -109,9 +110,10 @@ Results go to `MyDrive/pestblaster/runs/<date-time>/`.
 2. **Notebook:** **Create → New Notebook → File → Import Notebook**, and give it the GitHub link of `training/pestblaster_detector_colab.ipynb` (or upload the file).
 3. **Session options** (right panel): **Accelerator → GPU T4 x2**, **Internet → on**. Do not pick P100: Kaggle's newer PyTorch no longer supports it. The notebook trains on one of the two T4s (see `USE_ALL_GPUS`).
 4. **Secret (once):** **Add-ons → Secrets → Add secret**, label `ROBOFLOW_API_KEY`, paste the key, then tick the box next to it so this notebook can use it.
-5. **To keep the same test photos as the Colab runs:** upload `MyDrive/pestblaster/manifest.json` as a Kaggle dataset (**Create → New Dataset**) and add it to the notebook with **Add Input**. Without it the notebook warns and makes a new split, so the scores are not comparable with earlier runs.
-6. **Run:** **Save Version → Save & Run All (Commit) → Save**. You can close the browser; it runs on Kaggle. Watch it under **View Active Events**.
-7. **Results:** open the finished version → **Output** tab → `pestblaster/runs/<date-time>/`.
+5. **Our no-pest photos:** **Create → New Dataset**, name it `pestblaster-no-pest`, upload the photos, then **Add Input** it to the notebook.
+6. **To keep the same test photos as the Colab runs:** upload `MyDrive/pestblaster/manifest.json` as a Kaggle dataset (**Create → New Dataset**) and add it to the notebook with **Add Input**. Without it the notebook warns and makes a new split, so the scores are not comparable with earlier runs.
+7. **Run:** **Save Version → Save & Run All (Commit) → Save**. You can close the browser; it runs on Kaggle. Watch it under **View Active Events**.
+8. **Results:** open the finished version → **Output** tab → `pestblaster/runs/<date-time>/`.
 
 ### When a run stops part-way (resume)
 YOLO saves `train/weights/last.pt` after every epoch. With `RESUME = 'auto'` (default) the notebook looks for the newest run whose `last.pt` is not finished, continues it from the next epoch, and reuses the `dataset.zip` saved with it so it trains on the same photos.
