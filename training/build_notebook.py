@@ -282,11 +282,21 @@ def build_from_roboflow():
     for folder, (ws, proj, ver) in ROBOFLOW_SOURCES.items():
         dest = os.path.join(raw, folder)
         if not os.path.exists(os.path.join(dest, 'data.yaml')):
-            project = rf.workspace(ws).project(proj)
-            if ver is None:
-                ver = max(int(str(v.version).split('/')[-1]) for v in project.versions())
-            print(f'{folder}: {ws}/{proj} version {ver}')
-            project.version(ver).download('yolov8', location=dest)
+            if ver is not None:
+                rf.workspace(ws).project(proj).version(ver).download('yolov8', location=dest)
+                continue
+            # Public no-pest set from Roboflow Universe: optional. If it cannot be downloaded
+            # (no published version, removed, no access), skip it instead of stopping the run.
+            try:
+                project = rf.workspace(ws).project(proj)
+                nums = [int(str(v.version).split('/')[-1]) for v in project.versions()]
+                if not nums:
+                    raise RuntimeError('it has no downloadable version')
+                print(f'{folder}: {ws}/{proj} version {max(nums)}')
+                project.version(max(nums)).download('yolov8', location=dest)
+            except Exception as e:
+                shutil.rmtree(dest, ignore_errors=True)
+                print(f'WARNING: skipped no-pest set {folder} ({ws}/{proj}): {e}')
     copy_own_no_pest(os.path.join(raw, 'own-no-pest'))
     shutil.copy(os.path.join(repo, 'training', 'sources.example.yaml'), os.path.join(repo, 'training', 'sources.yaml'))
     out = os.path.join(repo, 'training', 'dataset')
