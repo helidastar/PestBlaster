@@ -12,10 +12,17 @@ answers with the hand-drawn labels, and reports for each pest:
   - time per photo, including the network round trip
 
 Results are saved to training/runs/eval-<date-time>.json for the thesis.
+
+Far test (23 Dec):  --far 2  shrinks every test photo to 1/2 size and fills the photo
+with 2 x 2 copies of it (mirrored), so each pest looks as if it were 2x farther away
+(same camera, same photo size). All copies keep their labels, so recall is still exact.
+Run it with --far 1 (normal), 2 and 3 to get a "recall vs distance" table, e.g. close-up
+photos taken at about 0.30 m become 0.60 m and 0.90 m.
 """
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import statistics
 import sys
@@ -141,6 +148,31 @@ def score(results: list[tuple[list[Box], list[Box]]], iou_min: float = 0.5) -> d
     return {"by_threshold": table, "best_threshold": best_thr}
 
 
+def far_copy(data: bytes, truth: list[Box], k: int) -> tuple[bytes, list[Box]]:
+    """The photo shrunk to 1/k, repeated k x k times (alternate copies mirrored) on a photo
+    of the same size; boxes are moved with each copy. k = 1 returns the photo unchanged."""
+    if k <= 1:
+        return data, truth
+    from PIL import Image, ImageOps
+
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    w, h = img.size
+    sw, sh = max(1, w // k), max(1, h // k)
+    small = img.resize((sw, sh), Image.LANCZOS)
+    canvas = Image.new("RGB", (sw * k, sh * k))
+    boxes: list[Box] = []
+    for r in range(k):
+        for c in range(k):
+            flip = (r + c) % 2 == 1
+            canvas.paste(ImageOps.mirror(small) if flip else small, (c * sw, r * sh))
+            for b in truth:
+                x = (1 - b.x - b.w) if flip else b.x
+                boxes.append(Box(b.cls, (c + x) / k, (r + b.y) / k, b.w / k, b.h / k))
+    out = io.BytesIO()
+    canvas.save(out, "JPEG", quality=92)
+    return out.getvalue(), boxes
+
+
 def post(url: str, data: bytes, content_type: str, timeout: float) -> dict:
     req = urllib.request.Request(url, data=data, headers={"content-type": content_type}, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as res:
@@ -155,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--iou", type=float, default=0.5, help="box overlap needed to count as found (default 0.5)")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--timeout", type=float, default=30)
+    ap.add_argument("--far", type=int, default=1, choices=[1, 2, 3, 4],
+                    help="make every pest look this many times farther away (default 1 = photos as they are)")
     a = ap.parse_args(argv)
 
     img_dir = a.dataset / "images" / a.split
@@ -173,21 +207,25 @@ def main(argv: list[str] | None = None) -> int:
     results, times = [], []
     for i, photo in enumerate(photos, 1):
         ctype = "image/png" if photo.suffix.lower() == ".png" else "image/jpeg"
+        truth = read_truth(a.dataset / "labels" / a.split / f"{photo.stem}.txt")
+        data, truth = far_copy(photo.read_bytes(), truth, a.far)
+        if a.far > 1:
+            ctype = "image/jpeg"
         start = time.perf_counter()
         try:
-            reply = post(a.url, photo.read_bytes(), ctype, a.timeout)
+            reply = post(a.url, data, ctype, a.timeout)
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"Could not reach the detector at {a.url}: {e}. Is serve.py running?")
             return 1
         times.append((time.perf_counter() - start) * 1000)
-        results.append((read_truth(a.dataset / "labels" / a.split / f"{photo.stem}.txt"), parse_reply(reply)))
+        results.append((truth, parse_reply(reply)))
         print(f"\r{i}/{len(photos)} photos", end="", flush=True)
     print()
 
     report = score(results, a.iou)
     times.sort()
     report.update({
-        "url": a.url, "split": a.split, "photos": len(photos), "iou": a.iou,
+        "url": a.url, "split": a.split, "photos": len(photos), "iou": a.iou, "far": a.far,
         "ms_per_photo": {
             "mean": round(statistics.mean(times), 1),
             "median": round(statistics.median(times), 1),
@@ -198,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
 
     best = report["best_threshold"]
     row = report["by_threshold"][best]
+    if a.far > 1:
+        print(f"\nFar test: every pest made to look {a.far}x farther away ({a.far} x {a.far} smaller copies per photo)")
     print(f"\nBest confidence threshold: {best:.2f} (highest overall F1)\n")
     print(f"{'pest':20s} {'precision':>9s} {'recall':>7s} {'F1':>6s} {'found':>6s} {'missed':>7s} {'wrong':>6s}")
     for c in CLASSES:
@@ -211,7 +251,8 @@ def main(argv: list[str] | None = None) -> int:
     t = report["ms_per_photo"]
     print(f"Time per photo: {t['median']} ms median, {t['mean']} ms average, {t['p95']} ms for the slowest 5%")
 
-    out = a.out or RUNS_DIR / f"eval-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    tag = f"-far{a.far}" if a.far > 1 else ""
+    out = a.out or RUNS_DIR / f"eval-{time.strftime('%Y%m%d-%H%M%S')}{tag}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2))
     print(f"\nSaved {out}")

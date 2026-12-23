@@ -185,6 +185,30 @@ python training/evaluate.py --url http://localhost:8000/detect
 
 It sends every test photo through the same HTTP connection the app uses and reports, per pest: precision, recall, F1 at every threshold from 0.20 to 0.95, sprays on no-pest photos, aim error (distance between the predicted and true pest center), and time per photo. Results go to `training/runs/eval-<date-time>.json`.
 
+### Far pests, small pests and any angle
+
+A pest far from the camera covers only a few pixels after the photo is shrunk to 640 px, and the
+model misses anything under about 10-15 px. Three things handle this:
+
+1. **Tiling in the detect server** (`tiling.py`, on by default in `serve.py` and `live_view.py`).
+   The photo is checked whole and also in overlapping, zoomed-in pieces; the boxes are merged.
+   A 640x480 photo = 4 pieces + the whole photo = 5 model runs (about 0.3 s on the Pi 5 with NCNN).
+   `--tile off` turns it off, `--tile 400` sets the piece size.
+2. **Training changes** (`AUGMENT` in the notebook): any turn (`degrees=180`), sizes from 10% to
+   190% (`scale=0.9`), slanted camera (`perspective`), darker and brighter light. Needs a retrain.
+3. **A bigger photo from the camera** (ESP32 `FRAMESIZE_UXGA`, 1600x1200) gives the pieces real
+   detail instead of enlarged pixels.
+
+Measure it with the far test: `--far 2` and `--far 3` make every pest look 2x and 3x farther away.
+
+```bash
+python training/evaluate.py --far 1
+python training/evaluate.py --far 2
+python training/evaluate.py --far 3
+```
+
+The notebook prints the same table (step 5b) for the whole photo and with tiles.
+
 ## 6. Record each run
 
 Copy `metrics.json`, `model_card.json`, `test/confusion_matrix.png`, `train/results.png` and the `evaluate.py` result into `docs/training-runs/<date>/`, and add a row to [`docs/training-runs/README.md`](../docs/training-runs/README.md) with what changed since the last run.

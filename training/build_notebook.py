@@ -83,6 +83,18 @@ PATIENCE   = 30             # stop early when validation stops improving for thi
 IMGSZ      = 640
 BATCH      = 16             # per GPU
 SEED       = 42
+# Training changes so the model also finds pests that are far, turned, tilted or in other light
+# (23 Dec). Each photo is changed at random every epoch; the labels move with it.
+AUGMENT = dict(
+    degrees=180,          # any turn: a larva on a leaf can face any way when seen from above
+    flipud=0.5, fliplr=0.5,
+    scale=0.9,            # size 10%-190%: small = pest far from the camera (was 0.5 = 50%-150%)
+    perspective=0.0005,   # camera looking at the bed at a slant, not straight down
+    shear=5,
+    translate=0.2,        # pest near the photo edge
+    hsv_v=0.5, hsv_s=0.7, # darker / brighter, dull / strong colour (cloudy, shade, evening)
+    mosaic=1.0, close_mosaic=10,  # 4 photos in one = more, smaller pests per photo; off for the last 10 epochs
+)
 USE_ALL_GPUS = False        # Kaggle 'GPU T4 x2': True trains on both GPUs, but then the time guard
                             # below cannot stop training safely. One GPU is the tested setting.
 # Kaggle stops a version after 12 hours. Stop training cleanly before that, keeping last.pt,
@@ -412,7 +424,7 @@ else:
     train_args = dict(
         data=DATA_YAML, epochs=EPOCHS, patience=PATIENCE, imgsz=IMGSZ, batch=TRAIN_BATCH, seed=SEED,
         device=DEVICE, project=RUN_DIR, name='train', exist_ok=True,
-        flipud=0.5, fliplr=0.5, degrees=15,
+        **AUGMENT,
         plots=True, verbose=False,
     )
 
@@ -484,6 +496,47 @@ ok_recall = all(per_class[c] is None or per_class[c]['recall'] >= TARGET_RECALL 
 print('mAP50  ', 'PASS' if ok_map else 'BELOW TARGET', f'(target {TARGET_MAP50})')
 print('recall ', 'PASS' if ok_recall else 'BELOW TARGET for at least one pest', f'(target {TARGET_RECALL})')"""),
 
+    ("markdown", """### 5b. Far test: does it still find pests farther away?
+Each test photo is shrunk to 1/2 and 1/3 and repeated to fill the photo, so every pest looks 2x and 3x
+farther away (evaluate.py --far). Recall is measured twice: the whole photo only, and with the
+zoomed-in pieces the detect server uses (tiling.py). This is the "what if the pest is far" table."""),
+    ("code", """FAR_TEST_PHOTOS = 300   # enough for a stable recall; more takes longer
+repo = os.path.join(WORK, 'PestBlaster')
+if not os.path.exists(os.path.join(repo, 'training', 'tiling.py')):
+    subprocess.run(['git', 'clone', '-q', '--depth', '1', '-b', REPO_BRANCH, REPO_URL, repo], check=True)
+sys.path.insert(0, os.path.join(repo, 'training'))
+import io
+from pathlib import Path
+from PIL import Image
+from evaluate import Box, far_copy, match, read_truth
+from tiling import tiled
+
+def run_whole(img):
+    r = best.predict(img, imgsz=IMGSZ, conf=0.2, device=EVAL_DEVICE, verbose=False)[0]
+    return [(*xy, int(c), float(p)) for xy, c, p in
+            zip(r.boxes.xyxyn.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist())]
+
+test_imgs = sorted(glob.glob(os.path.join(DATA_DIR, 'images', 'test', '*.jpg')))
+test_imgs = [p for p in test_imgs if read_truth(Path(DATA_DIR, 'labels', 'test', Path(p).stem + '.txt'))]
+test_imgs = test_imgs[:FAR_TEST_PHOTOS]
+far = {}
+for k in (1, 2, 3):
+    for mode in ('whole photo', 'with tiles'):
+        tp = [0] * len(EXPECTED_CLASSES); fn = [0] * len(EXPECTED_CLASSES)
+        for path in test_imgs:
+            truth = read_truth(Path(DATA_DIR, 'labels', 'test', Path(path).stem + '.txt'))
+            data, truth = far_copy(open(path, 'rb').read(), truth, k)
+            img = Image.open(io.BytesIO(data)).convert('RGB')
+            rows = tiled(run_whole, img) if mode == 'with tiles' else run_whole(img)
+            preds = [Box(c, x1, y1, x2 - x1, y2 - y1, p) for x1, y1, x2, y2, c, p in rows]
+            t, _, f, _ = match(truth, preds, SPRAY_CONF, 0.5)
+            tp = [a + b for a, b in zip(tp, t)]; fn = [a + b for a, b in zip(fn, f)]
+        rec = {c: round(tp[i] / (tp[i] + fn[i]), 3) if tp[i] + fn[i] else None for i, c in enumerate(EXPECTED_CLASSES)}
+        far[f'{k}x farther, {mode}'] = rec
+        print(f'{k}x farther, {mode:11s}', '  '.join(f'{c} {v}' for c, v in rec.items() if c in TARGET_PESTS))
+metrics['far_test_recall'] = far
+metrics['far_test_photos'] = len(test_imgs)"""),
+
     ("markdown", "## 6. Export and save the model card"),
     ("code", """import shutil
 
@@ -497,7 +550,7 @@ card = {
     'trained_at': time.strftime('%Y-%m-%d %H:%M'), 'platform': PLATFORM,
     'training_finished': TRAINING_DONE, 'continued_from_last_pt': bool(RESUME_FROM),
     'base_model': BASE_MODEL, 'ultralytics_version': YOLO_VERSION,
-    'epochs_requested': EPOCHS, 'image_size': IMGSZ, 'seed': SEED,
+    'epochs_requested': EPOCHS, 'image_size': IMGSZ, 'seed': SEED, 'augment': AUGMENT,
     'classes': EXPECTED_CLASSES, 'dataset': counts, 'test_metrics': metrics,
 }
 with open(os.path.join(EXPORT_DIR, 'model_card.json'), 'w') as f:

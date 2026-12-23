@@ -19,6 +19,9 @@ Person and object filter (7 Dec): a second small YOLO model trained on 80 everyd
 First run downloads yolo11n.pt (5 MB, needs internet once). On the Pi, export it to NCNN for speed
 (yolo export model=yolo11n.pt format=ncnn) and pass --objects-model yolo11n_ncnn_model.
 --no-object-filter turns all of this off.
+
+Far pests (23 Dec): the photo is also checked in zoomed-in pieces (see tiling.py and serve.py).
+--tile off turns it off. The reply to the ESP32 keeps the same format as before.
 """
 from __future__ import annotations
 
@@ -31,7 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CLASSES, ROOT  # noqa: E402
-from serve import create_app, yolo_predictor  # noqa: E402
+from serve import add_tile_args, create_app, yolo_predictor  # noqa: E402
 
 from fastapi.responses import HTMLResponse, Response  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
@@ -148,6 +151,7 @@ def main() -> None:
     ap.add_argument("--show-conf", type=float, default=0.6, help="lowest score drawn on the page (0.6 since 6 Dec: hides weak guesses such as faces)")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8000)
+    add_tile_args(ap)
     ap.add_argument("--no-object-filter", action="store_true", help="do not remove pest boxes that are everyday objects")
     ap.add_argument("--objects-model", default="yolo11n.pt", help="COCO model for the object filter (Pi: yolo11n_ncnn_model)")
     ap.add_argument("--object-conf", type=float, default=0.4, help="how sure the object model must be (default 0.4)")
@@ -155,7 +159,7 @@ def main() -> None:
     ap.add_argument("--person-conf", type=float, default=0.5, help="a person this sure puts every spray on hold")
     a = ap.parse_args()
 
-    base, info = yolo_predictor(a.model, a.imgsz, a.min_conf)
+    base, info = yolo_predictor(a.model, a.imgsz, a.min_conf, a.tile, a.tile_overlap)
     find_objects = None if a.no_object_filter else object_finder(a.objects_model, a.imgsz, a.object_conf)
     info["object_filter"] = find_objects is not None
 
@@ -202,6 +206,7 @@ def main() -> None:
         return Response(STATE["jpg"], media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     import uvicorn
+    print("Tiling for far pests:", info["tiling"])
     print("Person + object filter:", f"ON ({a.objects_model})" if find_objects else "OFF")
     print(f"Live view: open http://localhost:{a.port}/view   (ESP32 posts to http://<this laptop IP>:{a.port}/detect)")
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")

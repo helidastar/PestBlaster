@@ -8,7 +8,11 @@ POST /detect   body = raw JPEG/PNG bytes
                reply = {"detections": [{"pest", "confidence", "bbox": {x, y, w, h}}], ...}
                Box values are fractions of the photo (0-1), origin top-left, the same
                contract as src/lib/detector/http.ts.
-GET  /health   model file, classes and image size.
+GET  /health   model file, classes, image size and tiling.
+
+Far pests (23 Dec): by default the photo is also checked in zoomed-in, overlapping pieces
+(tiling.py), so a pest far from the camera is shown to the model larger. --tile off turns
+it off; --tile 400 sets the piece size in photo pixels.
 
 Runs on the team laptop or the field-test PC (a normal CPU is enough for YOLO11n).
 """
@@ -27,6 +31,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CLASSES, OTHER_INSECT, ROOT, TARGET_PESTS  # noqa: E402
+from tiling import tiled  # noqa: E402
 
 # (image) -> rows of (x1, y1, x2, y2 as fractions, class id, confidence)
 Predict = Callable[[Image.Image], Iterable[tuple[float, float, float, float, int, float]]]
@@ -87,19 +92,48 @@ def create_app(predict: Predict, info: dict) -> FastAPI:
     return app
 
 
-def yolo_predictor(model_path: str, imgsz: int, min_conf: float) -> tuple[Predict, dict]:
+def parse_tile(value: str) -> int | None:
+    """'auto' -> 0 (size picked from the photo), 'off' -> None, '400' -> 400 px."""
+    v = str(value).strip().lower()
+    if v in ("off", "none", "no", "0"):
+        return None
+    if v == "auto":
+        return 0
+    n = int(v)
+    if n < 64:
+        raise argparse.ArgumentTypeError("--tile must be auto, off or a size of at least 64 px")
+    return n
+
+
+def with_tiles(run: Predict, tile: int | None, overlap: float) -> Predict:
+    """Wrap a whole-photo predictor so it also checks zoomed-in pieces (tile None = off)."""
+    if tile is None:
+        return run
+    return lambda img: tiled(run, img, tile or None, overlap)
+
+
+def yolo_predictor(model_path: str, imgsz: int, min_conf: float,
+                   tile: int | None = None, overlap: float = 0.25) -> tuple[Predict, dict]:
     from ultralytics import YOLO
 
     model = YOLO(model_path, task="detect")
     check_names(model.names)
 
-    def predict(img: Image.Image):
+    def whole(img: Image.Image):
         res = model.predict(img, imgsz=imgsz, conf=min_conf, verbose=False)[0]
         boxes = res.boxes
-        for (x1, y1, x2, y2), cls, conf in zip(boxes.xyxyn.tolist(), boxes.cls.tolist(), boxes.conf.tolist()):
-            yield x1, y1, x2, y2, int(cls), conf
+        return [(x1, y1, x2, y2, int(cls), conf) for (x1, y1, x2, y2), cls, conf in
+                zip(boxes.xyxyn.tolist(), boxes.cls.tolist(), boxes.conf.tolist())]
 
-    return predict, {"model": str(model_path), "classes": CLASSES, "image_size": imgsz, "min_confidence": min_conf}
+    tiling = "off" if tile is None else ("auto" if tile == 0 else f"{tile} px")
+    return with_tiles(whole, tile, overlap), {"model": str(model_path), "classes": CLASSES, "image_size": imgsz,
+                                             "min_confidence": min_conf, "tiling": tiling, "tile_overlap": overlap}
+
+
+def add_tile_args(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--tile", type=parse_tile, default=parse_tile(os.environ.get("PB_TILE", "auto")),
+                    help="far-pest tiling: auto (default), off, or piece size in photo pixels")
+    ap.add_argument("--tile-overlap", type=float, default=0.25, help="share of a piece its neighbour also covers (default 0.25)")
 
 
 def main() -> None:
@@ -110,6 +144,7 @@ def main() -> None:
     ap.add_argument("--min-conf", type=float, default=float(os.environ.get("PB_MIN_CONF", 0.2)))
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8000)
+    add_tile_args(ap)
     ap.add_argument("--roboflow", metavar="MODEL_ID", help="use a Roboflow-hosted model instead, e.g. pest-detection-qbalv/3 (needs ROBOFLOW_API_KEY and internet)")
     a = ap.parse_args()
 
@@ -122,7 +157,8 @@ def main() -> None:
     else:
         if not Path(a.model).exists():
             raise SystemExit(f"Model file {a.model} not found. Download best.pt from the Colab run into training/models/.")
-        predict, info = yolo_predictor(a.model, a.imgsz, a.min_conf)
+        predict, info = yolo_predictor(a.model, a.imgsz, a.min_conf, a.tile, a.tile_overlap)
+    print(f"Tiling for far pests: {info.get('tiling', 'off')}")
     print(f"Serving {info['model']} on http://{a.host}:{a.port}/detect")
     uvicorn.run(create_app(predict, info), host=a.host, port=a.port, log_level="warning")
 
